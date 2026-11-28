@@ -348,7 +348,9 @@ test('a processed webhook reload does not reopen a closed replace dialog', funct
         'id' => 7002, 'service_connection_id' => $this->sonarr->id, 'service_type' => 'sonarr',
         'event_type' => 'Download', 'processed_at' => '2026-10-12T10:00:00.000000Z',
     ]));
-    $webpage->script(confirmDialogWaitUntilScript("window.__seriesSectionsReloads.includes('series,episodes')"));
+    // While the deferred episodes are still on their way, the webhook reloads
+    // only the series, so wait for any reload that carries the series.
+    $webpage->script(confirmDialogWaitUntilScript("window.__seriesSectionsReloads.some((only) => only.split(',').includes('series'))"));
 
     $webpage->assertMissing('[data-replacement-dialog]')
         ->assertNoSmoke();
