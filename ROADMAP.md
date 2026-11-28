@@ -25,7 +25,7 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Short-circuit a stuck download that is all samples.
     - A multi-download stuck-import verdict.
 - **Platform extras** (brainstorm):
-    - PWA.
+    - PWA on iOS (Home Screen install prompt).
     - Onboarding.
     - Settings backup.
     - Keyboard shortcuts.
@@ -55,6 +55,10 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Live props reload at most once a second (the old reload waited 1.5 s); if
       webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
       APIs too often, pass a longer throttle on those props.
+    - On a series opened from a replace link, the seasons sometimes stay on
+      their skeleton rows after the dialog is closed with Escape (about 1 run in
+      25 of `SeriesShowSectionsTest`): the deferred `episodes` response seems
+      lost after the deep-link cleanup replace. A later webhook reload recovers.
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is
