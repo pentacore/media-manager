@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\TestNotificationChannelRequest;
 use App\Http\Requests\Settings\UpdateNotificationPreferencesRequest;
 use App\Models\NotificationPreference;
+use App\Models\PushSubscription;
 use App\Notifications\AiBudgetSoftLimitReached;
 use App\Notifications\DecisionAgentActed;
 use App\Notifications\HostIncidentEscalated;
@@ -22,6 +23,7 @@ use App\Notifications\SubtitleCaseNeedsReview;
 use App\Services\Notifications\PreferenceResolver;
 use App\Services\Notifications\PushFailureMessage;
 use App\Services\Notifications\PushMessage;
+use App\Services\Notifications\WebPushConfig;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -61,7 +63,7 @@ class NotificationPreferencesController extends Controller
         ],
         SubtitleCaseNeedsReview::class => [
             'label' => 'Subtitle case needs review',
-            'description' => 'When a subtitle case is escalated and needs a human decision.',
+            'description' => 'When a subtitle case needs review and a human decision.',
         ],
         ScheduledBenchmarkAlert::class => [
             'label' => 'Scheduled benchmark alerts',
@@ -108,12 +110,13 @@ class NotificationPreferencesController extends Controller
             }
 
             $defaults = $preferenceResolver->defaultsFor($class);
+            $unsupported = $preferenceResolver->unsupportedChannels($class);
             $perSeverity = [];
             foreach (PreferenceResolver::SEVERITIES as $severity) {
                 $row = $rows[$class.'|'.$severity] ?? null;
                 $flags = [];
                 foreach (PreferenceResolver::CHANNELS as $channel) {
-                    $flags[$channel] = $row->{$channel} ?? $defaults[$channel];
+                    $flags[$channel] = ! in_array($channel, $unsupported, true) && ($row->{$channel} ?? $defaults[$channel]);
                 }
 
                 $perSeverity[$severity] = $flags;
@@ -124,6 +127,7 @@ class NotificationPreferencesController extends Controller
                 'label' => $meta['label'],
                 'description' => $meta['description'],
                 'severities' => $perSeverity,
+                'unsupported' => $unsupported,
             ];
         }
 
@@ -142,6 +146,8 @@ class NotificationPreferencesController extends Controller
             $destinations['webhook_secret_set'] = is_string($user->webhook_secret) && $user->webhook_secret !== '';
         }
 
+        $webPushConfig = resolve(WebPushConfig::class);
+
         return Inertia::render('settings/Notifications', [
             'catalog' => $catalog,
             'channels' => $channels,
@@ -150,6 +156,22 @@ class NotificationPreferencesController extends Controller
             'channelsConfigured' => [
                 'ntfy' => is_string(config('services.ntfy.server')) && config('services.ntfy.server') !== '',
                 'telegram' => is_string(config('services.telegram.token')) && config('services.telegram.token') !== '',
+                'webpush' => $webPushConfig->available(),
+            ],
+            'webPush' => [
+                'available' => $webPushConfig->available(),
+                'publicKey' => $webPushConfig->publicKey(),
+                'devices' => $user->pushSubscriptions()
+                    ->latest()
+                    ->get()
+                    ->map(fn (PushSubscription $pushSubscription): array => [
+                        'id' => $pushSubscription->id,
+                        'endpoint_hash' => hash('sha256', $pushSubscription->endpoint),
+                        'label' => $pushSubscription->label,
+                        'created_at' => $pushSubscription->created_at?->toIso8601String(),
+                        'last_used_at' => $pushSubscription->last_used_at?->toIso8601String(),
+                    ])
+                    ->all(),
             ],
         ]);
     }
@@ -186,6 +208,10 @@ class NotificationPreferencesController extends Controller
                 // every other channel in the shared preferences matrix.
                 if (! $isAdmin) {
                     $values['webhook'] = false;
+                }
+
+                foreach ($preferenceResolver->unsupportedChannels($entry['class']) as $channel) {
+                    $values[$channel] = false;
                 }
 
                 NotificationPreference::query()->updateOrCreate(

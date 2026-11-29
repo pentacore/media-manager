@@ -75,7 +75,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Media', href: dashboard().url },
-            { title: 'Subtitles', href: AdminController.index.url() },
+            { title: 'Subtitle Center', href: AdminController.index.url() },
             { title: 'Administration', href: AdminController.index.url() },
         ],
     },
@@ -146,13 +146,13 @@ const numericAutomationFields: {
     },
     {
         key: 'max_advisor_escalations_per_cycle',
-        label: 'Advisor escalations',
+        label: 'Media Advisor runs',
         min: 0,
         max: 25,
     },
     {
         key: 'advisor_concurrency',
-        label: 'Advisor concurrency',
+        label: 'Media Advisor concurrency',
         min: 1,
         max: 5,
     },
@@ -215,7 +215,7 @@ function saveAutomation(): void {
                     :href="action_rules_url"
                     class="touch-target inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
                 >
-                    Configure Action Rules
+                    Configure approval rules
                     <ShieldCheck class="size-4" />
                 </a>
             </div>

@@ -17,6 +17,7 @@ use App\Models\SubtitleAuditEpisode;
 use App\Models\User;
 use App\Services\AiBudget\AiBudgetExceededException;
 use App\Services\Chat\SubtitleAuditBatchCard;
+use App\Settings\AiSettings;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -406,6 +407,18 @@ test('a picked attachment shows as a removable chip in the composer', function (
         ->assertSeeIn('[data-attachment-chips]', 'screenshot.png')
         ->click('[data-attachment-remove]')
         ->assertMissing('[data-attachment-chip]');
+});
+
+test('the attach button turns off at the attachments-per-message setting', function (): void {
+    resolve(AiSettings::class)->setChatMaxAttachments(1);
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit('/ai/chat')
+        ->assertNoSmoke()
+        ->assertEnabled('[data-attach-button]')
+        ->attach('[data-attachment-input]', base_path('tests/Fixtures/screenshot.png'))
+        ->assertVisible('[data-attachment-chips] [data-attachment-chip]')
+        ->assertDisabled('[data-attach-button]');
 });
 
 test('a stored attachment is shown when the conversation is reopened', function (): void {
@@ -1142,8 +1155,8 @@ test('a queued action card rejects the pending request inline', function (): voi
         ->click("[data-conversation-id=\"{$conversationId}\"]")
         ->assertSeeIn('[data-action-approval-card] [data-action-status]', 'pending')
         ->click('[data-action-reject]')
-        ->assertSee('1 rejected')
-        ->assertSeeIn('[data-action-approval-card] [data-action-status]', 'rejected')
+        ->assertSee('1 declined')
+        ->assertSeeIn('[data-action-approval-card] [data-action-status]', 'declined')
         ->assertMissing('[data-action-approve]')
         ->assertMissing('[data-action-reject]')
         ->assertNoJavaScriptErrors();
@@ -1375,10 +1388,10 @@ test('declining the batch asks first and rejects every pending replacement', fun
         ->click('[data-subtitle-audit-decline]')
         ->assertSee('Decline 2 subtitle replacements?')
         ->click('[data-confirm-accept]')
-        ->assertSee('2 rejected')
+        ->assertSee('2 declined')
         ->assertMissing('[data-subtitle-audit-approve]')
         ->assertMissing('[data-subtitle-audit-decline]')
-        ->assertScript("Array.from(document.querySelectorAll('[data-subtitle-audit-action-status]')).map((pill) => pill.textContent.trim())", ['rejected', 'rejected'])
+        ->assertScript("Array.from(document.querySelectorAll('[data-subtitle-audit-action-status]')).map((pill) => pill.textContent.trim())", ['declined', 'declined'])
         ->assertNoJavaScriptErrors();
 
     expect(array_map(fn (ActionRequest $actionRequest): ActionRequestStatus => $actionRequest->fresh()->status, $requests))
@@ -1471,12 +1484,106 @@ test('a batch review that loses a race shows every replacement status from the s
     $webpage->click('[data-subtitle-audit-approve]')
         ->assertSee('1 skipped')
         ->assertMissing('[data-subtitle-audit-approve]')
-        ->assertScript("Array.from(document.querySelectorAll('[data-subtitle-audit-action-status]')).map((pill) => pill.textContent.trim())", ['rejected', 'approved'])
+        ->assertScript("Array.from(document.querySelectorAll('[data-subtitle-audit-action-status]')).map((pill) => pill.textContent.trim())", ['declined', 'approved'])
         ->assertDontSeeIn('[data-subtitle-audit-card]', 'Changed elsewhere')
         ->assertNoJavaScriptErrors();
 
     expect($requests[0]->fresh()->status)->toBe(ActionRequestStatus::Rejected)
         ->and($requests[1]->fresh()->status)->toBe(ActionRequestStatus::Approved);
+});
+
+/**
+ * Holds the page's second bulk review POST until window.__mmReleaseHeldBulk()
+ * runs, so a test can look at the card between two chunks of one review.
+ */
+function aiChatHoldSecondBulkReviewScript(): string
+{
+    return <<<'JS'
+        (() => {
+            window.__mmBulkPosts = 0;
+            window.__mmHeldBulk = [];
+            window.__mmReleaseHeldBulk = () => window.__mmHeldBulk.splice(0).forEach((send) => send());
+            const fetch = window.fetch;
+            window.fetch = function (input, init) {
+                const url = String(input instanceof Request ? input.url : input);
+                const method = String(init?.method ?? 'GET').toUpperCase();
+                if (method === 'POST' && url.includes('/bulk') && ++window.__mmBulkPosts === 2) {
+                    return new Promise((resolve, reject) => {
+                        window.__mmHeldBulk.push(() => fetch.call(window, input, init).then(resolve, reject));
+                    });
+                }
+                return fetch.call(window, input, init);
+            };
+        })()
+    JS;
+}
+
+test('a multi-chunk batch review shows the true statuses of a partial chunk before the next chunk answers', function (): void {
+    browserQueueFake(ExecuteActionRequest::class);
+    $admin = User::factory()->admin()->create();
+    $batch = SubtitleAuditBatch::factory()->ready()->create(['series_id' => 42, 'series_title' => 'Severance']);
+    $requests = [];
+
+    // No webhook event: a batch request has none, and creating one per row
+    // would build a connection per row.
+    foreach (range(1, 101) as $episodeNumber) {
+        $requests[] = $actionRequest = ActionRequest::factory()->create(['webhook_event_id' => null, 'type' => 'replace_media_file', 'status' => ActionRequestStatus::Pending]);
+        SubtitleAuditEpisode::factory()->queued()->create([
+            'subtitle_audit_batch_id' => $batch->id, 'season_number' => 1, 'episode_number' => $episodeNumber,
+            'action_request_id' => $actionRequest->id,
+        ]);
+    }
+
+    $conversationId = aiChatInsertSubtitleAuditConversation($admin, $batch);
+
+    $this->actingAs($admin);
+
+    $webpage = visit(route('ai.chat', absolute: false))
+        ->assertNoSmoke()
+        ->click('[data-conversation-picker]')
+        ->click("[data-conversation-id=\"{$conversationId}\"]")
+        ->assertSeeIn('[data-subtitle-audit-approve]', 'Approve all (101)');
+
+    // Rejected from the Action Queue after the chat loaded: the first chunk is partial.
+    $requests[0]->update(['status' => ActionRequestStatus::Rejected]);
+
+    $webpage->script(aiChatHoldSecondBulkReviewScript());
+    $webpage->click('[data-subtitle-audit-approve]');
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldBulk.length === 1'));
+
+    $webpage->assertSeeIn('[data-subtitle-audit-episode]:nth-child(1) [data-subtitle-audit-action-status]', 'declined')
+        ->assertSeeIn('[data-subtitle-audit-episode]:nth-child(2) [data-subtitle-audit-action-status]', 'approved')
+        ->assertDontSeeIn('[data-subtitle-audit-card]', 'Changed elsewhere')
+        ->assertSeeIn('[data-subtitle-audit-episode]:nth-child(101) [data-subtitle-audit-action-status]', 'pending');
+
+    $webpage->script('window.__mmReleaseHeldBulk()');
+
+    $webpage->assertSeeIn('[data-subtitle-audit-episode]:nth-child(101) [data-subtitle-audit-action-status]', 'approved')
+        ->assertMissing('[data-subtitle-audit-approve]')
+        ->assertDontSeeIn('[data-subtitle-audit-card]', 'Changed elsewhere')
+        ->assertNoJavaScriptErrors();
+
+    expect(ActionRequest::query()->where('status', ActionRequestStatus::Approved)->count())->toBe(100);
+});
+
+test('a queued batch row without a release title says the release is queued', function (): void {
+    $admin = User::factory()->admin()->create();
+    ['batch' => $batch] = aiChatSubtitleAuditBatch();
+    SubtitleAuditEpisode::factory()->queued()->create([
+        'subtitle_audit_batch_id' => $batch->id, 'season_number' => 1, 'episode_number' => 5,
+        'release_title' => '',
+    ]);
+    $conversationId = aiChatInsertSubtitleAuditConversation($admin, $batch);
+
+    $this->actingAs($admin);
+
+    visit(route('ai.chat', absolute: false))
+        ->assertNoSmoke()
+        ->click('[data-conversation-picker]')
+        ->click("[data-conversation-id=\"{$conversationId}\"]")
+        ->assertSeeIn('[data-subtitle-audit-episode][data-outcome="queued"]:nth-child(5) [data-subtitle-audit-release]', 'Release queued')
+        ->assertSeeIn('[data-subtitle-audit-episode][data-outcome="queued"]:nth-child(1) [data-subtitle-audit-release]', 'Severance.S01E01.1080p.WEB')
+        ->assertNoJavaScriptErrors();
 });
 
 test('a failed batch row says a replacement is already pending', function (): void {

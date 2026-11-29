@@ -15,6 +15,7 @@ use App\Services\Actions\PendingActionCount;
 use App\Services\Library\InterventionCounter;
 use App\Services\Library\WantedCounter;
 use App\Services\Sabnzbd\SabnzbdDownloadCounter;
+use App\Settings\AiSettings;
 use App\Support\Abilities;
 use App\Support\AppVersion;
 use Illuminate\Http\Request;
@@ -51,6 +52,23 @@ class HandleInertiaRequests extends Middleware
      *
      * @see https://inertiajs.com/shared-data
      *
+     * The `@typefinder-return` shape is the serialised one (closures resolved):
+     * Typefinder turns it into SharedPageProps (pages.d.ts), which types
+     * usePage() through resources/js/types/global.d.ts. No analyser checks it.
+     * Class names in the tag are fully qualified, and Typefinder's
+     * QualifyTypefinderReturnRector keeps them that way: Rector drops imports
+     * that only a @typefinder-return tag uses.
+     *
+     * @typefinder-return array{
+     *     name: string,
+     *     auth: array{user: \App\Http\Resources\SharedUserResource|null, can: array<value-of<\App\Enums\Ability>, bool>},
+     *     ai: array{enabled: bool, max_attachments: int},
+     *     integrations: array{seerr: bool, prowlarr: bool, whisparr: bool},
+     *     nav: array{pendingActions: int, pendingActionsVersion: int, activeSessions: int, unreadNotifications: int, libraryIntervention: int, sabnzbdDownloads: array{queued: int, completed: int}, replacementAttention: int, wantedMissing: int},
+     *     version: array{current: string, latest: string|null, updateAvailable: bool}|null,
+     *     sidebarOpen: bool,
+     * }
+     *
      * @return array<string, mixed>
      */
     #[Override]
@@ -68,6 +86,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'ai' => [
                 'enabled' => AIServiceProvider::enabled(),
+                'max_attachments' => resolve(AiSettings::class)->chatMaxAttachments(),
             ],
             // Closures: Inertia resolves a shared closure only when the
             // response includes its key, so full visits and prefetches build

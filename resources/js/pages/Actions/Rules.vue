@@ -16,7 +16,7 @@ defineOptions({
         breadcrumbs: [
             { title: 'Automation', href: dashboard().url },
             {
-                title: 'Approval Rules',
+                title: 'Approval rules',
                 href: ActionTypeConfigController.index.url(),
             },
         ],
@@ -61,7 +61,7 @@ const secondOpinionOptions: Array<{
 }> = [
     { value: 'off', label: 'Off' },
     { value: 'hold', label: 'Hold' },
-    { value: 'reject', label: 'Reject' },
+    { value: 'reject', label: 'Decline' },
 ];
 
 function setSecondOpinion(rule: RuleRow, value: RuleRow['second_opinion']) {
@@ -87,7 +87,7 @@ function setSecondOpinion(rule: RuleRow, value: RuleRow['second_opinion']) {
                 orchestrator. Approval-gated actions wait for an admin/member to
                 confirm. Second opinion asks an independent check before an
                 automated decision-agent proposal runs: Hold queues a
-                disagreement for approval, Reject drops it. A failed check
+                disagreement for approval, Decline drops it. A failed check
                 always holds.
             </p>
         </div>
@@ -96,7 +96,7 @@ function setSecondOpinion(rule: RuleRow, value: RuleRow['second_opinion']) {
             v-if="localRules.length === 0"
             class="rounded-xl border border-border bg-card p-8 text-center text-sm text-fg-subtle"
         >
-            No action rules configured.
+            No approval rules configured.
         </div>
 
         <div
@@ -197,6 +197,7 @@ function setSecondOpinion(rule: RuleRow, value: RuleRow['second_opinion']) {
                                     :options="secondOpinionOptions"
                                     :model-value="rule.second_opinion"
                                     option-attribute="second-opinion-option"
+                                    :aria-label="`${rule.label}: second opinion`"
                                     @update:model-value="
                                         (v) => setSecondOpinion(rule, v)
                                     "

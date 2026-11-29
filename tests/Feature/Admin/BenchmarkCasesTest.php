@@ -11,6 +11,8 @@ use App\Ai\Decision\DecisionPrompt;
 use App\Ai\Decision\SecondOpinionCase;
 use App\Ai\Decision\SecondOpinionVerifier;
 use App\Ai\Tools\Arr\SearchMediaTool;
+use App\Ai\Tools\Arr\StuckImportVerdictTool;
+use App\Ai\Tools\Decision\InspectStuckImportTool;
 use App\Ai\Tools\Decision\ProposeActionTool;
 use App\Ai\Tools\PriceFetcher\UpsertModelPriceTool;
 use App\Enums\AiTask;
@@ -298,7 +300,29 @@ test('a decision draft expects the write tool calls', function (): void {
             ->where('draft.scoring.expected.0.arguments.action', 'retry'));
 });
 
-test('a price updater draft takes providers from the prompt and prices from upsert calls', function (): void {
+test('a decision draft rewrites an old single-download stuck-import call to the current call and answer', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+    $aiUsageRecord = benchmarkTextUsage(DecisionAgent::class, 'Webhook: import failed');
+    $inspection = ['ok' => true, 'service' => 'sonarr', 'download_id' => 'SABnzbd_nzo_abc', 'total' => 1, 'importable' => 1, 'fully_mapped' => true, 'files' => []];
+    $failure = '{"ok":false,"reason":"lookup_failed","message":"Could not enumerate import candidates."}';
+    $current = ['tool' => 'InspectStuckImportTool', 'arguments' => ['service' => 'sonarr', 'download_ids' => ['a', 'b']], 'result' => '{"ok":true,"service":"sonarr","downloads":[]}'];
+    benchmarkToolCall($aiUsageRecord, InspectStuckImportTool::class, 'InspectStuckImportTool', ['arguments' => ['service' => 'sonarr', 'download_id' => 'SABnzbd_nzo_abc'], 'result' => json_encode($inspection)]);
+    benchmarkToolCall($aiUsageRecord, InspectStuckImportTool::class, 'InspectStuckImportTool', ['arguments' => ['service' => 'radarr', 'download_id' => 'x1'], 'result' => $failure]);
+    benchmarkToolCall($aiUsageRecord, InspectStuckImportTool::class, 'InspectStuckImportTool', ['arguments' => $current['arguments'], 'result' => $current['result']]);
+    benchmarkToolCall($aiUsageRecord, StuckImportVerdictTool::class, 'StuckImportVerdictTool', ['arguments' => ['service' => 'sonarr', 'download_id' => 'v1']]);
+
+    $this->get(route('admin.benchmarks.cases.create', ['from_usage' => $aiUsageRecord->id]))
+        ->assertInertia(fn ($page) => $page
+            ->where('draft.fixtures.0.arguments', ['service' => 'sonarr', 'download_ids' => ['SABnzbd_nzo_abc']])
+            ->where('draft.fixtures.0.result', fn (string $result): bool => json_decode($result, true) === ['ok' => true, 'service' => 'sonarr', 'downloads' => [$inspection]])
+            ->where('draft.fixtures.1.arguments', ['service' => 'radarr', 'download_ids' => ['x1']])
+            ->where('draft.fixtures.1.result', $failure)
+            ->where('draft.fixtures.2.arguments', $current['arguments'])
+            ->where('draft.fixtures.2.result', $current['result'])
+            ->where('draft.fixtures.3.arguments', ['service' => 'sonarr', 'download_id' => 'v1']));
+});
+
+test('a price refresh draft takes providers from the prompt and prices from upsert calls', function (): void {
     $this->actingAs(User::factory()->admin()->create());
     $aiUsageRecord = benchmarkTextUsage(PriceFetcherAgent::class, 'Refresh prices for Google and OpenAI models');
     benchmarkToolCall($aiUsageRecord, UpsertModelPriceTool::class, 'UpsertModelPriceTool', ['arguments' => [
@@ -318,7 +342,7 @@ test('a price updater draft takes providers from the prompt and prices from upse
             ->where('draft.scoring.expected.0.cache_read_per_mtok', null));
 });
 
-test('a price updater draft without a recognisable provider warns', function (): void {
+test('a price refresh draft without a recognisable provider warns', function (): void {
     $this->actingAs(User::factory()->admin()->create());
     $aiUsageRecord = benchmarkTextUsage(PriceFetcherAgent::class, 'Refresh the catalogue');
 
@@ -392,7 +416,7 @@ test('store persists a case with the source fields and audits it', function (): 
     expect($activityLog->subject_id)->toBe($benchmarkCase->id);
 });
 
-test('store accepts decision, price updater and chat payload shapes', function (): void {
+test('store accepts decision, price refresh and chat payload shapes', function (): void {
     $this->actingAs(User::factory()->admin()->create());
     $eventKey = DecisionAgentSettings::availableEventKeys()[0];
 
@@ -448,7 +472,7 @@ test('store validates every rule', function (array $overrides, string $errorKey)
     'history content too long' => [['task' => 'chat', 'input' => ['history' => [['role' => 'user', 'content' => str_repeat('a', 20_001)]]]], 'input.history.0.content'],
     'bad mode' => [['task' => 'chat', 'input' => ['mode' => 'wild']], 'input.mode'],
     'bad event key' => [['task' => 'decision', 'input' => ['event_key' => 'nope:Nope'], 'scoring' => ['type' => 'actions', 'expected' => []]], 'input.event_key'],
-    'price updater without providers' => [['task' => 'price_updater', 'scoring' => ['type' => 'prices', 'expected' => []]], 'input.providers'],
+    'price refresh without providers' => [['task' => 'price_updater', 'scoring' => ['type' => 'prices', 'expected' => []]], 'input.providers'],
     'non canonical provider' => [['task' => 'price_updater', 'input' => ['providers' => ['google']], 'scoring' => ['type' => 'prices', 'expected' => []]], 'input.providers.0'],
     'fixture tool missing' => [['fixtures' => [['tool' => '', 'arguments' => [], 'result' => '']]], 'fixtures.0.tool'],
     'fixture result too long' => [['fixtures' => [['tool' => 'x', 'arguments' => [], 'result' => str_repeat('a', 32_789)]]], 'fixtures.0.result'],
@@ -852,8 +876,8 @@ test('a chat capture drafts the attachments of every kept user turn and strips t
             ->where('draft.input.mode', 'advisory')
             ->where('draft.input.conversation', 'context')
             ->where('draft.draft_attachments', [
-                ['chat_attachment_id' => $log->id, 'turn' => 0, 'name' => 'download.log', 'mime_type' => 'text/plain', 'size' => 64],
-                ['chat_attachment_id' => $screenshot->id, 'turn' => null, 'name' => 'screenshot.png', 'mime_type' => 'image/png', 'size' => 1024],
+                ['chat_attachment_id' => $log->id, 'turn' => 0, 'name' => 'download.log', 'mime_type' => 'text/plain', 'size' => 64, 'url' => route('admin.benchmarks.cases.draft-attachments.show', [$aiUsageRecord, $log])],
+                ['chat_attachment_id' => $screenshot->id, 'turn' => null, 'name' => 'screenshot.png', 'mime_type' => 'image/png', 'size' => 1024, 'url' => route('admin.benchmarks.cases.draft-attachments.show', [$aiUsageRecord, $screenshot])],
             ])
             ->where('draft.source_truncated', false)
             ->where('draftWarnings', []));
@@ -869,7 +893,7 @@ test('a captured attachment whose file is gone is left out with a warning', func
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('draft.draft_attachments', [
-                ['chat_attachment_id' => $log->id, 'turn' => 0, 'name' => 'download.log', 'mime_type' => 'text/plain', 'size' => 64],
+                ['chat_attachment_id' => $log->id, 'turn' => 0, 'name' => 'download.log', 'mime_type' => 'text/plain', 'size' => 64, 'url' => route('admin.benchmarks.cases.draft-attachments.show', [$aiUsageRecord, $log])],
             ])
             ->where('draft.source_truncated', true)
             ->where('draftWarnings', ['Some attachments of this conversation are no longer stored and were left out.']));

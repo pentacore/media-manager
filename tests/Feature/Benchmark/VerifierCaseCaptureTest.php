@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\Benchmark\VerifierCaseCapture;
 use App\Services\Benchmark\VerifierCaseInput;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     config()->set('mediamanager.ai.enabled', true);
@@ -80,7 +81,7 @@ test('a verifier usage row linked to its action request captures the structured 
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('draft.task', 'decision_verifier')
-            ->where('draft.name', 'Decision verifier: Delete series "Severance (2022)"')
+            ->where('draft.name', 'Second opinion: Delete series "Severance (2022)"')
             ->where('draft.input.verifier', verifierCaptureFields())
             ->where('draft.input.prompt', VerifierCaseInput::prompt(verifierCaptureFields()))
             ->where('draft.scoring', ['type' => 'verdict', 'expected_agrees' => true])
@@ -117,7 +118,7 @@ test('the expected verdict comes only from a person reviewing the action', funct
     'rejected by a person' => [ActionRequestStatus::Rejected, true, ['rejection_reason' => 'Wrong series.'], false],
     'still pending' => [ActionRequestStatus::Pending, false, null, null],
     'ran automatically' => [ActionRequestStatus::Completed, false, null, null],
-    'rejected by the second opinion' => [ActionRequestStatus::Rejected, false, ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Rejected by second opinion: Wrong series.'], null],
+    'declined by the second opinion' => [ActionRequestStatus::Rejected, false, ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Declined by second opinion: Wrong series.'], null],
 ]);
 
 test('a reviewer who was deleted since leaves the verdict to choose', function (): void {
@@ -261,3 +262,14 @@ test('a captured draft saves as-is through the store the way the form posts it',
     expect($input['verifier'])->toEqual($draft['input']['verifier'])
         ->and($input['prompt'])->toBe(VerifierCaseInput::prompt($draft['input']['verifier']));
 })->with(['action request' => ['action_request'], 'usage row' => ['usage']]);
+
+test('the second opinion invocation lookup uses an index', function (): void {
+    verifierCaptureRequest();
+    DB::statement('SET LOCAL enable_seqscan = off');
+
+    $plan = collect(DB::select('EXPLAIN '.ActionRequest::query()->where('second_opinion->invocation_id', 'inv-verifier-1')->toRawSql()))
+        ->map(static fn (object $row): string => (string) $row->{'QUERY PLAN'})
+        ->implode("\n");
+
+    expect($plan)->toContain('action_requests_second_opinion_invocation_id_index');
+});

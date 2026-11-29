@@ -45,6 +45,8 @@ const props = defineProps<{
     verifierActionTypes: BenchmarkVerifierActionType[];
     writeTools: string[];
     defaultRubrics: Record<string, string>;
+    /** Files one user turn may carry (the attachments-per-message setting). */
+    maxAttachments: number;
 }>();
 
 defineOptions({
@@ -94,6 +96,7 @@ function turnEntries(turn: number | null): BenchmarkAttachmentEntry[] {
                 id: attachment.id,
                 name: attachment.name,
                 size: attachment.size,
+                url: attachment.url,
             })),
         ...(props.draft?.draft_attachments ?? [])
             .filter((attachment) => attachment.turn === turn)
@@ -102,6 +105,7 @@ function turnEntries(turn: number | null): BenchmarkAttachmentEntry[] {
                 chatAttachmentId: attachment.chat_attachment_id,
                 name: attachment.name,
                 size: attachment.size,
+                url: attachment.url,
             })),
     ];
 }
@@ -198,10 +202,36 @@ const payloadInvalid = computed(
             verifierPayloadsInvalid(form.input.verifier)),
 );
 
+/** The server requires an event type; a blank one is caught before saving. */
+const eventTypeMissing = computed(
+    () =>
+        form.task === 'decision' &&
+        form.input.decision_source === 'event' &&
+        form.input.event.event_type.trim() === '',
+);
+
+// From xl the basics and Scoring stack on the right while the case inputs span
+// both rows beside them. Scoring sits in the flexible row, so a tall inputs
+// column never grows the basics row or the gap above the fixtures (which span
+// both columns below).
+const gridStyle = computed(() => {
+    const first = props.draftWarnings.length > 0 ? 3 : 2;
+
+    return {
+        '--basics-row': first,
+        '--scoring-row': first + 1,
+        '--fixtures-row': first + 2,
+        gridTemplateRows: `${'auto '.repeat(first)}minmax(0, 1fr) auto`,
+    };
+});
+
 const showBlocked = computed(
     () =>
         blocked.value &&
-        (fixturesInvalid.value || actionsInvalid.value || payloadInvalid.value),
+        (fixturesInvalid.value ||
+            actionsInvalid.value ||
+            payloadInvalid.value ||
+            eventTypeMissing.value),
 );
 
 watch(scoringType, (type) => {
@@ -212,9 +242,12 @@ watch(scoringType, (type) => {
 
 const blocked = ref(false);
 
-const errors = computed(
-    () => form.errors as Record<string, string | undefined>,
-);
+const errors = computed<Record<string, string | undefined>>(() => ({
+    ...(blocked.value && eventTypeMissing.value
+        ? { 'input.event.event_type': 'The event type is required.' }
+        : {}),
+    ...(form.errors as Record<string, string | undefined>),
+}));
 
 function numberOrNull(
     value: number | string | null | undefined,
@@ -356,7 +389,10 @@ form.transform((data) => {
 
 function save(): void {
     blocked.value =
-        fixturesInvalid.value || actionsInvalid.value || payloadInvalid.value;
+        fixturesInvalid.value ||
+        actionsInvalid.value ||
+        payloadInvalid.value ||
+        eventTypeMissing.value;
 
     if (blocked.value) {
         return;
@@ -377,14 +413,19 @@ const selectClass =
 <template>
     <Head :title="editing ? 'Edit benchmark case' : 'New benchmark case'" />
 
-    <form class="max-w-[900px] space-y-6 p-6" @submit.prevent="save">
-        <h1 class="text-[20px] font-semibold">
+    <form
+        class="max-w-[900px] space-y-6 p-6 xl:grid xl:max-w-none xl:grid-cols-2 xl:space-y-0 xl:gap-x-8 xl:gap-y-6"
+        :style="gridStyle"
+        data-benchmark-case-form
+        @submit.prevent="save"
+    >
+        <h1 class="text-[20px] font-semibold xl:col-span-2">
             {{ editing ? 'Edit benchmark case' : 'New benchmark case' }}
         </h1>
 
         <div
             v-if="draftWarnings.length > 0"
-            class="grid gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[12.5px] text-warning"
+            class="grid gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[12.5px] text-warning xl:col-span-2"
             data-benchmark-draft-warnings
         >
             <p class="flex items-center gap-1.5 font-medium">
@@ -401,7 +442,10 @@ const selectClass =
             </ul>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div
+            class="grid gap-4 sm:grid-cols-2 xl:col-start-2 xl:[grid-row:var(--basics-row)] xl:self-start"
+            data-benchmark-basics
+        >
             <label class="grid gap-1.5 text-[12.5px] font-medium">
                 Task
                 <select
@@ -444,21 +488,28 @@ const selectClass =
 
         <CaseInputFields
             v-model="form.input"
+            class="xl:col-start-1 xl:[grid-row:var(--basics-row)/span_2] xl:self-start"
+            data-benchmark-inputs
             :task="form.task"
             :event-keys="eventKeys"
             :decision-services="decisionServices"
             :action-kinds="actionKinds"
             :verifier-action-types="verifierActionTypes"
+            :max-attachments="maxAttachments"
             :errors="errors"
         />
 
         <FixtureEditor
             v-model="form.fixtures"
+            class="xl:col-span-2 xl:col-start-1 xl:[grid-row:var(--fixtures-row)]"
             :errors="errors"
             @update:invalid="fixturesInvalid = $event"
         />
 
-        <section class="grid gap-3" data-benchmark-scoring>
+        <section
+            class="grid gap-3 xl:col-start-2 xl:[grid-row:var(--scoring-row)] xl:self-start"
+            data-benchmark-scoring
+        >
             <h2 class="text-[13px] font-semibold">Scoring</h2>
 
             <ExpectedActionsEditor
@@ -494,13 +545,13 @@ const selectClass =
 
         <p
             v-if="showBlocked"
-            class="text-sm text-destructive"
+            class="text-sm text-destructive xl:col-span-2"
             data-benchmark-blocked
         >
-            Fix the invalid JSON above before saving.
+            Fix the errors above before saving.
         </p>
 
-        <div class="flex gap-2">
+        <div class="flex gap-2 xl:col-span-2">
             <Button
                 type="submit"
                 :disabled="form.processing"

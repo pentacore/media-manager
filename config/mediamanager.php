@@ -56,6 +56,10 @@ return [
         // the admin AI Settings page (which persists on top of this default).
         'chat_timeout' => (int) env('MEDIAMANAGER_AI_CHAT_TIMEOUT', 120),
 
+        // Files one chat message (and one user turn of a chat benchmark case)
+        // may carry, 1 to 10. Overridable on the admin AI Settings page.
+        'chat_max_attachments' => (int) env('MEDIAMANAGER_AI_CHAT_MAX_ATTACHMENTS', 3),
+
         // Opt-in: refuse a provider call when the model's configured rate
         // limit (Admin > AI Prices) is already exhausted over its rolling
         // window, instead of only showing the usage on the AI Usage page.
@@ -135,7 +139,7 @@ return [
                 'retries' => 2,
                 'max_response_bytes' => 5_000_000,
             ],
-            // Model the price updater agent runs on; empty follows the chat model.
+            // Model the price refresh agent runs on; empty follows the chat model.
             'updater_model' => env('AI_PRICING_UPDATER_MODEL', ''),
             'max_increase_ratio' => 4.0,
             'min_decrease_ratio' => 0.25,
@@ -204,7 +208,11 @@ return [
         // Caps how many ActionRequests one decision may spawn.
         'max_actions_per_run' => 3,
 
-        // Second opinion on automated proposals (Action Rules choose which
+        // Seconds one decision run may take (its deadline), 30 to 210: the
+        // job's 240 s timeout less 30 s for recording the outcome.
+        'run_time_limit' => 210,
+
+        // Second opinion on automated proposals (approval rules choose which
         // types are checked): 'llm', 'jev_then_llm' or 'jev'.
         'second_opinion_engine' => env('MEDIAMANAGER_DECISION_AGENT_SECOND_OPINION_ENGINE', 'llm'),
 

@@ -9,7 +9,9 @@ use App\Http\Controllers\Admin\AiModelPriceController;
 use App\Http\Controllers\Admin\AiModelsController;
 use App\Http\Controllers\Admin\AiSettingsController;
 use App\Http\Controllers\Admin\AiUsageController;
+use App\Http\Controllers\Admin\BenchmarkCaseAttachmentController;
 use App\Http\Controllers\Admin\BenchmarkCaseController;
+use App\Http\Controllers\Admin\BenchmarkCaseDraftAttachmentController;
 use App\Http\Controllers\Admin\BenchmarkComparisonController;
 use App\Http\Controllers\Admin\BenchmarkDecisionPromptController;
 use App\Http\Controllers\Admin\BenchmarkRunController;
@@ -91,6 +93,13 @@ Route::middleware(['auth', 'verified', 'password.set', 'role:admin'])->prefix('a
             Route::get('{benchmarkCase}/edit', [BenchmarkCaseController::class, 'edit'])->whereNumber('benchmarkCase')->name('edit');
             Route::put('{benchmarkCase}', [BenchmarkCaseController::class, 'update'])->whereNumber('benchmarkCase')->name('update');
             Route::delete('{benchmarkCase}', [BenchmarkCaseController::class, 'destroy'])->whereNumber('benchmarkCase')->name('destroy');
+            Route::get('{benchmarkCase}/attachments/{attachment}', BenchmarkCaseAttachmentController::class)
+                ->whereNumber(['benchmarkCase', 'attachment'])
+                ->scopeBindings()
+                ->name('attachments.show');
+            Route::get('drafts/{aiUsageRecord}/attachments/{chatAttachment}', BenchmarkCaseDraftAttachmentController::class)
+                ->whereNumber(['aiUsageRecord', 'chatAttachment'])
+                ->name('draft-attachments.show');
         });
 
         Route::prefix('benchmarks/compare')->name('benchmarks.compare.')->group(function (): void {
@@ -104,6 +113,7 @@ Route::middleware(['auth', 'verified', 'password.set', 'role:admin'])->prefix('a
             Route::get('/', [BenchmarkScheduleController::class, 'index'])->name('index');
             Route::get('create', [BenchmarkScheduleController::class, 'create'])->name('create');
             Route::post('/', [BenchmarkScheduleController::class, 'store'])->name('store');
+            Route::post('estimate', [BenchmarkScheduleController::class, 'estimate'])->name('estimate');
             Route::get('{benchmarkSchedule}/edit', [BenchmarkScheduleController::class, 'edit'])->whereNumber('benchmarkSchedule')->name('edit');
             Route::put('{benchmarkSchedule}', [BenchmarkScheduleController::class, 'update'])->whereNumber('benchmarkSchedule')->name('update');
             Route::patch('{benchmarkSchedule}/toggle', [BenchmarkScheduleController::class, 'toggle'])->whereNumber('benchmarkSchedule')->name('toggle');
