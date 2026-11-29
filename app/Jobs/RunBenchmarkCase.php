@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Ai\Benchmark\BenchmarkRunContext;
+use App\Ai\ProviderDriver;
 use App\Ai\ResolvedSelection;
 use App\Enums\BenchmarkJudgeStatus;
 use App\Enums\BenchmarkResultStatus;
@@ -47,7 +48,8 @@ use Throwable;
  * failure of any step fails this result only; the run always settles.
  *
  * Judge-only mode re-scores a stored result whose judge failed, from its
- * stored outcome, without running the candidate again.
+ * stored outcome, without running the candidate again; the last re-judge of
+ * a checked scheduled run queues a recheck of its regression comparison.
  *
  * Unlimited tries bounded by retryUntil(): the concurrency middleware
  * releases a job while the run's two slots are busy, and every release counts
@@ -60,14 +62,17 @@ use Throwable;
  * cap is enforced before every agent call.
  */
 #[Queue(QueueLane::Ai)]
-#[Timeout(280)]
+#[Timeout(self::TIMEOUT_SECONDS)]
 #[Tries(0)]
 #[MaxExceptions(1)]
 #[FailOnTimeout]
-#[UniqueFor(46800)]
+#[UniqueFor(BenchmarkResult::LOST_AFTER_SECONDS)]
 final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
+
+    /** The job timeout; BenchmarkResult::sweepAfterSeconds() waits one whole run past the queue's retry. */
+    public const int TIMEOUT_SECONDS = 280;
 
     /** Kept below the 13 h UniqueFor window. */
     private const int MAX_WAIT_HOURS = 12;
@@ -170,6 +175,7 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
                 ->whereIn('judge_status', [BenchmarkJudgeStatus::Queued, BenchmarkJudgeStatus::Pending])
                 ->update(['judge_status' => BenchmarkJudgeStatus::Failed]);
             $this->settle($benchmarkResult->benchmark_run_id);
+            $this->recheckRegressions($benchmarkResult->benchmark_run_id);
 
             return;
         }
@@ -200,7 +206,7 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
         $candidate = null;
 
         try {
-            $candidate = BenchmarkContextStarter::selection($this->storedCandidate($benchmarkRun, $benchmarkResult->candidate_index));
+            $candidate = BenchmarkContextStarter::selection($benchmarkRun->candidate($benchmarkResult->candidate_index));
             $this->ensureProviderReady($candidate->provider);
             $aiBudgetGuard->enforce();
             $benchmarkContextStarter->start($benchmarkRunContext, $benchmarkRun, $benchmarkCase, $benchmarkResult->candidate_index);
@@ -248,7 +254,8 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
                 'score_detail' => $this->storedDetail([], $caseOutcome),
             ] : []),
             'status' => BenchmarkResultStatus::Failed,
-            'error' => UpstreamErrorText::sanitize($throwable->getMessage(), self::ERROR_LIMIT),
+            // A wrapped hard cap refusal keeps the guard's message, which the regression check recognises.
+            'error' => UpstreamErrorText::sanitize(($throwable->getPrevious() instanceof AiBudgetExceededException ? $throwable->getPrevious() : $throwable)->getMessage(), self::ERROR_LIMIT),
         ]);
     }
 
@@ -271,6 +278,7 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
                 'judge_status' => BenchmarkJudgeStatus::Failed,
                 'score_detail' => $this->storedDetail(['error' => 'Case was deleted'], $caseOutcome),
             ]);
+            $this->recheckRegressions($benchmarkResult->benchmark_run_id);
 
             return;
         }
@@ -287,6 +295,7 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
                 'score_detail' => $this->storedDetail(['error' => UpstreamErrorText::sanitize($throwable->getMessage(), self::ERROR_LIMIT)], $caseOutcome),
             ]);
             $this->settle($benchmarkResult->benchmark_run_id);
+            $this->recheckRegressions($benchmarkResult->benchmark_run_id);
 
             return;
         } finally {
@@ -301,6 +310,7 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
             'judge_cost_usd' => $scores['judge_cost_usd'],
         ]);
         $this->settle($benchmarkResult->benchmark_run_id);
+        $this->recheckRegressions($benchmarkResult->benchmark_run_id);
     }
 
     /**
@@ -389,27 +399,15 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function storedCandidate(BenchmarkRun $benchmarkRun, int $candidateIndex): array
-    {
-        $candidate = $benchmarkRun->candidates[$candidateIndex] ?? null;
-
-        throw_unless(is_array($candidate), RuntimeException::class, sprintf('The run has no candidate #%d.', $candidateIndex));
-
-        return $candidate;
-    }
-
-    /**
      * Fail before any agent work when the candidate cannot run, with a reason
-     * an admin can act on (Ollama needs no key).
+     * an admin can act on (an Ollama driver needs no key).
      */
     private function ensureProviderReady(string $provider): void
     {
         $config = $provider === '' ? null : config(sprintf('ai.providers.%s', $provider));
 
         throw_unless(is_array($config), RuntimeException::class, sprintf('The %s provider is not configured.', $provider === '' ? 'candidate' : $provider));
-        throw_if($provider !== 'ollama' && blank($config['key'] ?? null), RuntimeException::class, sprintf('The %s provider has no API key configured.', $provider));
+        throw_if(! ProviderDriver::keyless($provider) && blank($config['key'] ?? null), RuntimeException::class, sprintf('The %s provider has no API key configured.', $provider));
     }
 
     /**
@@ -452,5 +450,10 @@ final class RunBenchmarkCase implements ShouldBeUnique, ShouldQueue
     private function settle(int $runId): void
     {
         resolve(BenchmarkRunSettler::class)->settle($runId);
+    }
+
+    private function recheckRegressions(int $runId): void
+    {
+        resolve(BenchmarkRunSettler::class)->recheckAfterRejudge($runId);
     }
 }

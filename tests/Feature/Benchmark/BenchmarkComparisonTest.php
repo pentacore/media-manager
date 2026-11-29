@@ -227,6 +227,16 @@ test('neutral scores replace judged results only and coverage counts the judged 
         ->and($judgedB->fresh()->score)->toBe(0.3);
 });
 
+test('judges differ only when a compared case is judged', function (): void {
+    $decision = BenchmarkCase::factory()->create(['name' => 'Decision']);
+    $benchmarkRun = compareRun([compareSelection('gpt-a')], 'gpt-judge-a');
+    $runB = compareRun([compareSelection('gpt-a')], 'gpt-judge-b');
+    compareResult($benchmarkRun, $decision, 0, 1.0, true, ['case_task' => 'decision']);
+    compareResult($runB, $decision, 0, 0.5, false, ['case_task' => 'decision']);
+
+    expect(compareBuild([$benchmarkRun->id, $runB->id])['judges_differ'])->toBeFalse();
+});
+
 test('a candidate is self-judged against the judge whose scores are shown', function (): void {
     $benchmarkCase = compareTitleCase('Shared');
     $benchmarkRun = compareRun([compareSelection('gpt-judge'), compareSelection('gpt-neutral')]);
@@ -293,4 +303,21 @@ test('outputs show both sides with the rationale of the score source', function 
         ->and($neutral[0])->toMatchArray(['score' => 0.6, 'passed' => false, 'rationale' => 'Neutral take', 'judge_label' => 'openai · gpt-neutral'])
         ->and($neutral[1])->toMatchArray(['score' => null, 'rationale' => null])
         ->and($benchmarkComparison->outputs([$benchmarkRun->id], [$after->id], 'original'))->toBe([]);
+});
+
+test('a selection with no reasoning and one with the provider default share a line', function (): void {
+    $benchmarkCase = compareTitleCase('Shared');
+    $benchmarkRun = compareRun([compareSelection('gpt-a')]);
+    $runB = compareRun([compareSelection('gpt-a', 'provider_default')]);
+    compareResult($benchmarkRun, $benchmarkCase, 0, 0.8, true);
+    compareResult($runB, $benchmarkCase, 0, 0.6, false);
+
+    $comparison = compareBuild([$benchmarkRun->id, $runB->id]);
+
+    expect($comparison['lines'])->toHaveCount(1)
+        ->and($comparison['lines'][0]['label'])->toBe('openai · gpt-a')
+        ->and($comparison['lines'][0]['members'])->toBe([
+            ['run_id' => $benchmarkRun->id, 'candidate_index' => 0],
+            ['run_id' => $runB->id, 'candidate_index' => 0],
+        ]);
 });

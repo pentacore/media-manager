@@ -32,7 +32,7 @@ test('the second opinion panel shows agreement with reviewers', function (): voi
     ActionRequest::factory()->secondOpinion(false, mode: 'reject')->create([
         'status' => ActionRequestStatus::Rejected,
         'requires_approval' => false,
-        'result' => ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Rejected by second opinion: Wrong series.'],
+        'result' => ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Declined by second opinion: Wrong series.'],
     ]);
     ActionRequest::factory()->secondOpinion(false)->create();
     ActionRequest::factory()->secondOpinion(true)->autoExecute()->completed()->create();
@@ -51,7 +51,7 @@ test('the second opinion panel shows agreement with reviewers', function (): voi
         ->assertSeeIn('[data-agreement-stat="misses"]', '1')
         ->assertAttributeContains('[data-agreement-stat="misses"]', 'class', 'text-destructive')
         ->assertSeeIn('[data-agreement-stat="coverage"]', 'of 10 verdicts')
-        ->assertSeeIn('[data-agreement-counts]', '10 verdicts · 1 failed · 1 rejected by the verifier · 1 awaiting review · 1 ran automatically · 1 skipped by a per-event rule')
+        ->assertSeeIn('[data-agreement-counts]', '10 verdicts · 1 failed · 1 declined by the second opinion · 1 awaiting review · 1 ran automatically · 1 skipped by a per-event rule')
         ->assertSeeIn('[data-agreement-cell="agreed_approved"]', '3')
         ->assertSeeIn('[data-agreement-cell="agreed_rejected"]', '1')
         ->assertSeeIn('[data-agreement-cell="disagreed_approved"]', '1')
@@ -146,4 +146,42 @@ test('the second opinion panel fits a phone screen', function (): void {
         ->assertNoSmoke()
         ->assertVisible('[data-agreement-disagreements]')
         ->assertScript(phoneOverflowScript(), '');
+});
+
+test('agreement per day draws a visible bar for a day the verifier was always wrong', function (): void {
+    agreementBrowserReviewed(false, true);
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit(route('admin.ai-usage.index', ['window' => '7d'], absolute: false))
+        ->assertNoSmoke()
+        ->assertAttribute('[data-agreement-daily] rect[data-bar-placeholder]:nth-of-type(8)', 'data-bar-zero', 'true')
+        ->assertScript("Number(document.querySelector('[data-agreement-daily] rect[data-bar-placeholder]:nth-of-type(8)').getAttribute('height')) > 0", true)
+        ->assertAttribute('[data-agreement-daily] rect[data-bar-placeholder]:nth-of-type(1)', 'data-bar-zero', 'false');
+});
+
+test('the second opinion panel counts one of a kind in the singular', function (): void {
+    agreementBrowserReviewed(false, true);
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit(route('admin.ai-usage.index', absolute: false))
+        ->assertNoSmoke()
+        ->assertScript("document.querySelector('[data-agreement-cell=\"disagreed_approved\"]').textContent.replace(/\\s+/g, ' ').trim()", '1 false alarm')
+        ->assertScript("document.querySelector('[data-agreement-cell=\"agreed_rejected\"]').textContent.replace(/\\s+/g, ' ').trim()", '0 missed')
+        ->assertSeeIn('[data-agreement-stat="holds_right"]', 'of 1 reviewed hold')
+        ->assertDontSeeIn('[data-agreement-stat="holds_right"]', 'reviewed holds')
+        ->assertSeeIn('[data-agreement-stat="coverage"]', 'of 1 verdict')
+        ->assertDontSeeIn('[data-agreement-stat="coverage"]', 'verdicts')
+        ->assertScript("document.querySelector('[data-agreement-counts]').textContent.trim().startsWith('1 verdict ·')", true);
+});
+
+test('the agreement tables have accessible names', function (): void {
+    agreementBrowserReviewed(true, true);
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit(route('admin.ai-usage.index', absolute: false))
+        ->assertNoSmoke()
+        ->assertAttribute('[data-agreement-matrix]', 'aria-label', 'Second opinion against the reviewer’s decision')
+        ->assertAttribute('[data-agreement-breakdown="event"] table', 'aria-label', 'Agreement by event')
+        ->click('[data-agreement-breakdown-tab="answered_by"]')
+        ->assertAttribute('[data-agreement-breakdown="answered_by"] table', 'aria-label', 'Agreement by second opinion');
 });

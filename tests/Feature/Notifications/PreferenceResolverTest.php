@@ -10,17 +10,20 @@ use App\Notifications\Channels\DiscordChannel;
 use App\Notifications\Channels\NtfyChannel;
 use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\Channels\WebhookChannel;
+use App\Notifications\Channels\WebPushChannel;
+use App\Notifications\ServiceUpdateAvailable;
 use App\Notifications\ServiceWarning;
 use App\Services\Notifications\PreferenceResolver;
 use Illuminate\Support\Facades\DB;
 
 test('the channel list includes the push channels and maps them to classes', function (): void {
-    expect(PreferenceResolver::CHANNELS)->toBe(['database', 'broadcast', 'mail', 'ntfy', 'discord', 'telegram', 'webhook'])
+    expect(PreferenceResolver::CHANNELS)->toBe(['database', 'broadcast', 'mail', 'ntfy', 'discord', 'telegram', 'webhook', 'webpush'])
         ->and(PreferenceResolver::CHANNEL_CLASSES)->toBe([
             'ntfy' => NtfyChannel::class,
             'discord' => DiscordChannel::class,
             'telegram' => TelegramChannel::class,
             'webhook' => WebhookChannel::class,
+            'webpush' => WebPushChannel::class,
         ]);
 });
 
@@ -129,4 +132,23 @@ test('a disabled destination resolves to no channels', function (): void {
     $destination = NotificationDestination::factory()->discord()->disabled()->create();
 
     expect(resolve(PreferenceResolver::class)->channelsFor($destination, ServiceWarning::class, 'error'))->toBe([]);
+});
+
+test('mail is never resolved for a notification that cannot be mailed', function (): void {
+    $user = User::factory()->create();
+    NotificationPreference::create([
+        'user_id' => $user->id,
+        'notification_class' => ServiceWarning::class,
+        'severity' => 'warning',
+        'database' => true,
+        'broadcast' => false,
+        'mail' => true,
+        'ntfy' => false,
+    ]);
+
+    $preferenceResolver = resolve(PreferenceResolver::class);
+
+    expect($preferenceResolver->channelsFor($user, ServiceWarning::class, 'warning'))->toBe(['database'])
+        ->and($preferenceResolver->unsupportedChannels(ServiceWarning::class))->toBe(['mail'])
+        ->and($preferenceResolver->unsupportedChannels(ServiceUpdateAvailable::class))->toBe([]);
 });

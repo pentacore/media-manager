@@ -59,6 +59,8 @@ export type BenchmarkCaseAttachment = {
     name: string;
     mime_type: string;
     size: number;
+    /** Opens the stored file: images inline, other files as a download. */
+    url: string;
 };
 
 export type BenchmarkDraftAttachment = {
@@ -67,12 +69,20 @@ export type BenchmarkDraftAttachment = {
     name: string;
     mime_type: string;
     size: number;
+    /** The admin preview, through the usage row the case is drafted from. */
+    url: string;
 };
 
 /** One row of a turn's attachment list in the form. */
 export type BenchmarkAttachmentEntry =
-    | { kind: 'saved'; id: number; name: string; size: number }
-    | { kind: 'draft'; chatAttachmentId: number; name: string; size: number }
+    | { kind: 'saved'; id: number; name: string; size: number; url: string }
+    | {
+          kind: 'draft';
+          chatAttachmentId: number;
+          name: string;
+          size: number;
+          url: string;
+      }
     | { kind: 'new'; file: File; name: string; size: number };
 
 export type BenchmarkHistoryTurnForm = BenchmarkHistoryTurn & {
@@ -250,6 +260,8 @@ export type BenchmarkRunDetail = {
     schedule: { id: number; name: string } | null;
     baseline: { id: number; name: string } | null;
     regressions: BenchmarkRegression[] | null;
+    /** A scheduled run that just finished, waiting for its regression check. */
+    regression_pending: boolean;
     started_at: string | null;
     finished_at: string | null;
     counts: {
@@ -344,6 +356,8 @@ export type BenchmarkResultDetail = {
     case_task: string;
     scoring: BenchmarkCaseScoring | null;
     prompt: string | null;
+    /** Set in a comparison's neutral score mode: judge-scored rows show this judge's scores. */
+    neutral_judge_label: string | null;
     results: Array<{
         result_id: number;
         candidate_index: number;

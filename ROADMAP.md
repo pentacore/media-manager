@@ -9,46 +9,23 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Decisions
 
-None open.
+- **Email for every notification** (decision): only "Service update available" and
+  "Scheduled benchmark alerts" have a mail template, so Notification Preferences
+  shows Email disabled for the others. Should each of them get one?
 
 ## Brainstorms
 
 - **Frontend unit tests** (brainstorm): Vitest, `@vue/test-utils` and jsdom. For
   example, the `inferChoices` unit cases are covered only by browser tests today.
-- **Project knowledge files** (brainstorm): `GLOSSARY.md` (domain terms and words
-  to avoid), `docs/adr/` for decisions that are hard to reverse, and a rule to
-  keep them current. When this lands, retire `TODO.md`.
-- **Rule files per feature area** (brainstorm): one rule file each for the action
-  queue, AI chat and tools, the *arr libraries and media replacement, each
-  covering every layer. Migrate one area at a time, when it is touched.
-- **Inertia live props** (brainstorm): replace `useRealtimeReload`, used in 14
-  files.
-- **Wider page layouts** (brainstorm): many pages, the connections pages among
-  them, leave most of a desktop screen empty. Rework them to use the available
-  width. First decide on a shared layout pattern, then list the pages to change.
 - **AI runs and an MCP server** (brainstorm): the draft design covers AI runs, an
   MCP foundation and AI management tools.
 - **AI features** (brainstorm):
     - Jev score questions pick the chat model and reasoning tier per message.
-    - The scoped DecisionAgent prompt should list only the tools in scope.
     - `SearchMediaReleasesTool` should reach Whisparr.
-    - `QueryActivityTool` uses `visibleTo(null)`, which is safe only while the AI
-      pages are admin-only.
-    - Turn on ToolSearch for the primary provider only, not the whole chain.
-    - Benchmark replay should answer `OfferChoicesTool`.
     - Short-circuit a stuck download that is all samples.
     - A multi-download stuck-import verdict.
-    - The price refresh's step reserve should bound tool calls.
-    - Refresh the cached tool-group options.
-    - Don't make `deliverTemplate` wait for the pins save.
-- **Stopped-run leftovers** (brainstorm, part of the AI features):
-    - Map stopped turns stored as failed before the change.
-    - Guard the usage and failure listeners.
-    - Don't count zero-token rows as requests.
-    - Avoid two user messages in a row after an empty stopped turn.
-    - Recheck the "Agent failed: " prefix on every laravel/ai upgrade.
 - **Platform extras** (brainstorm):
-    - PWA.
+    - PWA on iOS (Home Screen install prompt).
     - Onboarding.
     - Settings backup.
     - Keyboard shortcuts.
@@ -59,88 +36,57 @@ None open.
 
 ## Ready to pick up
 
-- **Unnamed segmented-control groups**: `NeutralJudgePanel`, `CompareTaskTable`,
-  `CaseInputFields` and `MetricsPanel` render a `SegmentedControl` whose
-  `role="group"` has no accessible name. Name each one as `TimeWindowFilter`
-  does.
+- **Live props minors**, from the review of the live props pull request.
+    - Viewers' Watch history (always paused) and filtered or later-page activity
+      lists don't catch up after a reconnect until the user goes back to page 1;
+      consider showing the "N new" notice after a missed reconnect.
+    - The Emby Now Playing page (`useEmbyActivity`) has no reconnect catch-up.
+    - Live reloads of the attempts index, attempt detail and servers index still
+      run eager props (filter options, eager loads, push URL hint); make them
+      lazy if reload traffic matters.
+    - No browser test covers the attempt detail page's own
+      `admin.media-replacement.{id}` channel or Whisparr V2 `scenes` liveness.
+    - The Dashboard's reconnect reseed of recent activity can drop one row that
+      arrives while the reload is in flight.
+    - No browser test checks that the toast listener on the user's channel keeps
+      working next to the Notifications page's live props.
+    - The AI prices reconnect test checks only which prop reloads, not that the
+      refresh button's running state is re-read.
+    - Live props reload at most once a second (the old reload waited 1.5 s); if
+      webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
+      APIs too often, pass a longer throttle on those props.
+    - On a series opened from a replace link, the seasons sometimes stay on
+      their skeleton rows after the dialog is closed with Escape (about 1 run in
+      25 of `SeriesShowSectionsTest`): the deferred `episodes` response seems
+      lost after the deep-link cleanup replace. A later webhook reload recovers.
 - **AI routing minors**, from the review of each AI routing pull request.
-    - Decision runs and the benchmark:
-        - A deadline for the whole decision run.
-        - Sweep window shorter than `retry_after`.
-        - Sweep never-claimed pending benchmark results.
-        - Apply the benchmark filter to the tool stats, rate limits and gates.
-        - Provider names vs driver literals.
-        - Entity-encoded fence tags.
-        - Missing tests: picker unlock, the headroom `Throwable` path, call-id pairing
-          end to end.
-    - Scheduled benchmarks:
-        - A budget hard cap reads as "every model regressed".
-        - The regression banner needs a reload.
-        - Re-judging leaves stored regressions stale.
-        - More than 8 tier models break the estimate preview.
-        - Email channel offered with only one `toMail()`.
-        - A failed launch uses the "skipped" title.
-        - DST handling.
-    - Cross-run comparison:
-        - The drawer shows the original score in neutral mode.
-        - Duplicated task order, comparability rule, concurrency middleware and
-          candidate lookup.
-        - Test gaps.
-    - Chat cases:
-        - The 3-per-turn cap.
-        - Draft id scoping.
-        - Attachment storage, orphan files and preview.
-        - Duplicated attachment mapping.
-        - Re-judging a vanished image.
-    - Decision reproduction:
-        - Record the "payloads stored as JSON text" rule.
-        - Compact parsed-prompt payloads.
-        - Preview `aria-live`.
-        - Empty event type allowed on the client.
-    - Verifier:
-        - `judges_differ` for unjudged scopes.
-        - Unindexed `invocation_id` lookup.
-        - Browser test gaps.
-    - Overrides:
-        - Page hints.
-        - Skip-marker guard.
-        - Show every error, not just the first.
-        - Phone check.
-    - Agreement panel:
-        - Zero-height bar on a 0 % day.
-        - "All" is unbounded when retention is 0.
-        - The per-event pill can over-claim.
-        - "1 false alarms" plural.
-        - Table accessible name.
-- **Series subtitle audit**:
-    - A multi-chunk review refetches only at the end.
-    - `outcomeLabel('queued')` returns an empty string.
-    - The sweeper uses `get()` where `each()` would do.
-    - Close-watcher race with a reload.
-- **Host monitoring minors**:
-    - Agent:
-        - Crash-loop self-heal.
-        - A hung inspection pins mounts.
-        - Config apply saves every non-null value.
-        - Empty `platform_url` in the install script.
-        - `nosuid`/`nodev` on a read-only remount.
-        - Run the extracted binary before moving it.
-        - `platform_url` is read only at startup.
-    - Platform:
-        - One bad row stops the sweep.
-        - The rollup assumes UTC.
-        - Filesystem index.
-        - Missing tests.
-- **Bazarr history time** assumes Bazarr runs in `APP_TIMEZONE`.
-- **AI price refresh batching** with a dedicated model, once laravel/ai supports
-  batch requests.
-- **Log provider stream errors.** laravel/ai never reports a `StreamErrorException`
-  (an error the provider sent inside the stream), so a failed chat turn leaves
-  nothing in the container logs; only the chat UI shows the message. Log it,
-  with provider, model and request id, from a `StepFailed` listener.
+    - Agreement and gate charts:
+        - Agreement "All" window: verdicts are read in chunks now, so memory is
+          bounded, but the time still grows with retention. Aggregate in SQL if
+          it gets slow.
+- **AI batch requests (shelved 2026-11-24).** Provider batch APIs (about 50% off,
+  results within 24 h) don't pay off yet: AI spend has been about $1/month since
+  October, so batching everything that can wait saves at most about $0.50/month.
+  The price refresh is a poor fit anyway (a 40-step tool loop inside a 255 s time
+  box). Single-call tasks (decision verifier, benchmark judge) would be easy to
+  batch, but tool-loop agents (`DecisionAgent`, benchmark cases) need the step loop
+  rebuilt, and OpenRouter has no batch API. Revisit if benchmarks or webhook
+  decisions start costing real money, or once laravel/ai supports batch requests.
 - **Drop `NamespacedToolSearchOpenAiGateway`** once a laravel/ai release ships
   [laravel/ai#1259](https://github.com/laravel/ai/pull/1259) (deferred tools in a
   namespace), along with its registration in `AIServiceProvider`.
+- **Drop `LegacyStuckImportCall`** once no AI tool invocation recorded before
+  2026-10-16 is left (they are kept up to 90 days, so mid-January 2027): it
+  rewrites those old single `download_id` `InspectStuckImportTool` calls when a
+  benchmark case is drafted from them. The fixture migration keeps its own copy.
+- **Statistics timezone minors**, found while fixing the watch heatmap's timezone:
+    - Rollups that `statistics:aggregate` wrote on a non-UTC `APP_TIMEZONE`
+      before the fix sit one offset late. Re-run `statistics:backfill` there once
+      (it overwrites the buckets). The `library.added` rollups were already right
+      and need no rerun. Watch-history rows that `emby:backfill-history` wrote
+      before it moved `LastPlayedDate` onto the app clock also sit one offset
+      off: re-run `emby:backfill-history` first (it rewrites the same rows), then
+      `statistics:backfill`.
 
 ## Held dependency updates
 
@@ -159,6 +105,16 @@ None open.
 
 ## Not planned
 
+- Rewording the decision agent and second opinion prompts away from "reject"
+  and "verifier". Only models read them, and a prompt change can move benchmark
+  results.
+- Typed Inertia pages through `#[TypefinderPage]`. The attribute does not read
+  props from `Inertia::render()`: every prop type is still written by hand, as a
+  TypeScript string in PHP, and the drift check compares prop names only. Props
+  built from a resource already use its generated type.
 - qBittorrent and other torrent clients.
 - Jellyfin.
 - Translations (i18n).
+- Not waiting for the pins save in `deliverTemplate`. The wait is the right order:
+  an existing chat's turn reads its pins from the server, and it costs only one
+  round trip.

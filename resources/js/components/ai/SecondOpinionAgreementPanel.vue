@@ -2,7 +2,11 @@
 import { Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import DecisionAgentSettingsController from '@/actions/App/Http/Controllers/Admin/DecisionAgentSettingsController';
-import { dailyBars, percent } from '@/components/ai/secondOpinionAgreement';
+import {
+    countOf,
+    dailyBars,
+    percent,
+} from '@/components/ai/secondOpinionAgreement';
 import type {
     AgreementBreakdownRow,
     SecondOpinionAgreement,
@@ -40,7 +44,7 @@ const breakdown = computed<{
             return { heading: 'Action', rows: props.agreement.by_action_type };
         case 'answered_by':
             return {
-                heading: 'Verifier',
+                heading: 'Second opinion',
                 rows: props.agreement.by_answered_by,
             };
         default:
@@ -50,9 +54,9 @@ const breakdown = computed<{
 
 const countsLine = computed(() => {
     const parts = [
-        `${formatCount(totals.value.verdicts)} verdicts`,
+        countOf(totals.value.verdicts, 'verdict'),
         `${formatCount(totals.value.failed)} failed`,
-        `${formatCount(totals.value.rejected_by_verifier)} rejected by the verifier`,
+        `${formatCount(totals.value.rejected_by_verifier)} declined by the second opinion`,
         `${formatCount(totals.value.awaiting_review)} awaiting review`,
         `${formatCount(totals.value.auto_run)} ran automatically`,
         `${formatCount(totals.value.skipped)} skipped by a per-event rule`,
@@ -121,7 +125,7 @@ const headerClass =
                 <StatCard
                     label="Holds that were right"
                     :value="percent(rates.holds_right)"
-                    :hint="`of ${formatCount(reviewedHolds)} reviewed holds`"
+                    :hint="`of ${countOf(reviewedHolds, 'reviewed hold')}`"
                     data-agreement-stat="holds_right"
                 />
                 <StatCard
@@ -134,7 +138,7 @@ const headerClass =
                 <StatCard
                     label="Misses"
                     :value="formatCount(totals.agreed_rejected)"
-                    hint="agreed, person rejected"
+                    hint="agreed, person declined"
                     :class="
                         totals.agreed_rejected > 0 ? 'text-destructive' : ''
                     "
@@ -143,7 +147,7 @@ const headerClass =
                 <StatCard
                     label="Coverage"
                     :value="percent(rates.coverage)"
-                    :hint="`of ${formatCount(totals.verdicts)} verdicts`"
+                    :hint="`of ${countOf(totals.verdicts, 'verdict')}`"
                     data-agreement-stat="coverage"
                 />
             </div>
@@ -162,6 +166,7 @@ const headerClass =
                 >
                     <table
                         class="w-full border-collapse text-[13px]"
+                        aria-label="Second opinion against the reviewer’s decision"
                         data-agreement-matrix
                     >
                         <thead>
@@ -173,7 +178,7 @@ const headerClass =
                                     Person approved
                                 </th>
                                 <th :class="[headerClass, 'text-right']">
-                                    Person rejected
+                                    Person declined
                                 </th>
                             </tr>
                         </thead>
@@ -183,7 +188,7 @@ const headerClass =
                                     scope="row"
                                     class="px-3 py-2 text-left font-medium"
                                 >
-                                    Verifier agreed
+                                    Second opinion agreed
                                 </th>
                                 <td
                                     class="px-3 py-2 text-right tabular-nums"
@@ -214,7 +219,7 @@ const headerClass =
                                     scope="row"
                                     class="px-3 py-2 text-left font-medium"
                                 >
-                                    Verifier disagreed
+                                    Second opinion disagreed
                                 </th>
                                 <td
                                     class="px-3 py-2 text-right tabular-nums"
@@ -227,7 +232,11 @@ const headerClass =
                                                 ? 'text-warning'
                                                 : 'text-muted-foreground'
                                         "
-                                        >false alarms</span
+                                        >{{
+                                            totals.disagreed_approved === 1
+                                                ? 'false alarm'
+                                                : 'false alarms'
+                                        }}</span
                                     >
                                 </td>
                                 <td
@@ -255,6 +264,7 @@ const headerClass =
                         "
                         :height="90"
                         :max="100"
+                        show-zero
                     />
                 </div>
             </div>

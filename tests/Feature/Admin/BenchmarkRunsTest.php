@@ -509,6 +509,21 @@ test('the run page carries the regression comparison', function (): void {
             ->where('run.regressions.0.metrics.0.metric', 'pass_rate'));
 });
 
+test('a scheduled run that just finished waits for its regression check', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+    $benchmarkSchedule = BenchmarkSchedule::factory()->create();
+    $pending = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->completed()->create(['finished_at' => now()]);
+    $checked = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->completed()->create(['finished_at' => now(), 'regressions' => []]);
+    $old = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->completed()->create(['finished_at' => now()->subHour()]);
+    $running = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->running()->create();
+    $manual = BenchmarkRun::factory()->completed()->create(['finished_at' => now()]);
+
+    foreach ([[$pending, true], [$checked, false], [$old, false], [$running, false], [$manual, false]] as [$benchmarkRun, $waiting]) {
+        $this->get(route('admin.benchmarks.runs.show', $benchmarkRun))
+            ->assertInertia(fn ($page) => $page->where('run.regression_pending', $waiting));
+    }
+});
+
 test('an unchecked run has no comparison', function (): void {
     $this->actingAs(User::factory()->admin()->create());
     $benchmarkRun = BenchmarkRun::factory()->completed()->create();
@@ -526,6 +541,46 @@ test('the runs list says which runs can be compared', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('runs.data', fn ($rows): bool => collect($rows)->firstWhere('id', $completed->id)['comparable'] === true
                 && collect($rows)->firstWhere('id', $running->id)['comparable'] === false));
+});
+
+test('a cancelled run can be compared only once a case finished', function (): void {
+    $benchmarkCase = BenchmarkCase::factory()->forTask(AiTask::Title)->judged()->create();
+    $finished = BenchmarkRun::factory()->cancelled()->create();
+    $empty = BenchmarkRun::factory()->cancelled()->create();
+    $capped = BenchmarkRun::factory()->stoppedCostCap()->create();
+    BenchmarkResult::factory()->forCase($finished, $benchmarkCase, 0)->failed('Boom')->create();
+    BenchmarkResult::factory()->forCase($empty, $benchmarkCase, 0)->create(['status' => BenchmarkResultStatus::Skipped]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(route('admin.benchmarks.runs.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('runs.data', fn ($rows): bool => collect($rows)->firstWhere('id', $finished->id)['comparable'] === true
+                && collect($rows)->firstWhere('id', $empty->id)['comparable'] === false
+                && collect($rows)->firstWhere('id', $capped->id)['comparable'] === true));
+
+    expect($finished->isComparable())->toBeTrue()
+        ->and($empty->isComparable())->toBeFalse()
+        ->and(BenchmarkRun::query()->comparable()->pluck('id')->sort()->values()->all())->toBe([$finished->id, $capped->id]);
+});
+
+test('a run page offers at most twenty runs to compare with', function (): void {
+    $benchmarkSchedule = BenchmarkSchedule::factory()->create();
+    $titleCase = BenchmarkCase::factory()->forTask(AiTask::Title)->judged()->create();
+    $previous = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->completed()->create();
+    $others = BenchmarkRun::factory()->completed()->count(21)->create();
+    $current = BenchmarkRun::factory()->forSchedule($benchmarkSchedule)->completed()->create();
+
+    foreach ([$previous, ...$others, $current] as $benchmarkRun) {
+        BenchmarkResult::factory()->forCase($benchmarkRun, $titleCase, 0)->scored(0.8, true)->create();
+    }
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(route('admin.benchmarks.runs.show', $current))
+        ->assertInertia(fn ($page) => $page
+            ->count('compareOptions', 20)
+            ->where('compareOptions.0.id', $previous->id)
+            ->where('compareOptions.1.id', $others->last()->id));
 });
 
 test('a run page offers runs sharing a task, the previous scheduled run first', function (): void {

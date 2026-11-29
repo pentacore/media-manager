@@ -1,24 +1,19 @@
-import type { Ability } from '@/typefinder';
-import type { UserPreferences } from './preferences';
+import type {
+    Ability,
+    SharedPageProps,
+    SharedUserResource,
+} from '@/typefinder';
 
 export type { Ability };
 
-export type User = {
-    id: number;
-    name: string;
-    email: string;
-    avatar?: string;
-    role: { value: string } | string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
-    preferences?: UserPreferences;
-    [key: string]: unknown;
-};
+export type User = SharedUserResource;
 
-export type Auth = {
+/**
+ * The shared `auth` prop with `user` narrowed to non-null: it is null only
+ * for guests, and the layouts that read it render for signed-in users only.
+ */
+export type Auth = SharedPageProps['auth'] & {
     user: User;
-    can: Record<Ability, boolean>;
 };
 
 export type TwoFactorConfigContent = {

@@ -31,10 +31,10 @@ enum AiTask: string
             self::Chat => 'Chat',
             self::Title => 'Conversation titles',
             self::Decision => 'Decision agent',
-            self::DecisionVerifier => 'Decision verifier',
+            self::DecisionVerifier => 'Second opinion',
             self::FileInspector => 'File inspector',
             self::StuckDownloadInvestigator => 'Stuck download investigator',
-            self::PriceUpdater => 'Price updater',
+            self::PriceUpdater => 'Price refresh',
             self::BenchmarkJudge => 'Benchmark judge',
             self::Failover => 'Failover',
         };
@@ -56,6 +56,17 @@ enum AiTask: string
     public static function eventScoped(): array
     {
         return array_values(array_filter(self::cases(), static fn (self $aiTask): bool => $aiTask->acceptsEventScopes()));
+    }
+
+    /**
+     * A stored task value's place in enum order, for sorting per-task
+     * sections; an unknown value sorts last.
+     */
+    public static function position(string $task): int
+    {
+        $position = array_search(self::tryFrom($task), self::cases(), true);
+
+        return $position === false ? PHP_INT_MAX : $position;
     }
 
     /**

@@ -9,7 +9,7 @@ import type { ServiceConnection } from './ServiceConnection';
 import type { User } from './User';
 import type { WebhookEvent } from './WebhookEvent';
 
-export type ActivityLog = {
+export type ActivityLog<T = unknown> = {
   id: number;
   user_id: number | null;
   service_connection_id: number | null;
@@ -17,14 +17,14 @@ export type ActivityLog = {
   subject_type: string | null;
   subject_id: number | null;
   description: string;
-  metadata: Record<string|number, any> | null;
+  metadata: unknown[] | Record<string, unknown> | null;
   created_at: string | null;
   updated_at: string | null;
   webhook_event_id: number | null;
   category: ActivityLogCategory;
   user?: User | null;
-  serviceConnection?: ServiceConnection | null;
-  webhookEvent?: WebhookEvent | null;
+  service_connection?: ServiceConnection | null;
+  webhook_event?: WebhookEvent | null;
   subject?: T | null;
 };
 
@@ -35,7 +35,7 @@ export type ActivityLogCreate = {
   subject_type?: string | null;
   subject_id?: number | null;
   description: string;
-  metadata?: Record<string|number, any> | null;
+  metadata?: unknown[] | Record<string, unknown> | null;
   webhook_event_id?: number | null;
   category?: ActivityLogCategory;
 };
@@ -47,7 +47,7 @@ export type ActivityLogUpdate = {
   subject_type?: string | null;
   subject_id?: number | null;
   description?: string;
-  metadata?: Record<string|number, any> | null;
+  metadata?: unknown[] | Record<string, unknown> | null;
   webhook_event_id?: number | null;
   category?: ActivityLogCategory;
 };

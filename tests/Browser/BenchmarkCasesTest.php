@@ -13,6 +13,7 @@ use App\Models\BenchmarkCase;
 use App\Models\BenchmarkCaseAttachment;
 use App\Models\ChatAttachment;
 use App\Models\User;
+use App\Settings\AiSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -143,7 +144,7 @@ test('an admin edits a case and deletes it after confirming', function (): void 
     expect(BenchmarkCase::query()->count())->toBe(0);
 });
 
-test('a price updater case saves its providers and numeric expected prices', function (): void {
+test('a price refresh case saves its providers and numeric expected prices', function (): void {
     $this->actingAs(User::factory()->admin()->create());
 
     visit(route('admin.benchmarks.cases.create', absolute: false))
@@ -286,23 +287,60 @@ test('scripted mode greys out the recorded replies and saving keeps the attachme
     Storage::disk('local')->assertExists($attachment->path);
 });
 
+test('a saved attachment links to its file and each turn takes as many files as the setting allows', function (): void {
+    Storage::fake('local');
+    resolve(AiSettings::class)->setChatMaxAttachments(1);
+    $this->actingAs(User::factory()->admin()->create());
+    $benchmarkCase = BenchmarkCase::factory()->forTask(AiTask::Chat)->judged()->create(['name' => 'Dune chat', 'input' => [
+        'prompt' => 'And this one?', 'mode' => null, 'conversation' => 'context',
+        'history' => [['role' => 'user', 'content' => 'Is Dune in the library?'], ['role' => 'assistant', 'content' => 'Yes.']],
+    ]]);
+    $attachment = BenchmarkCaseAttachment::factory()->for($benchmarkCase)->image()->create();
+
+    visit(route('admin.benchmarks.cases.edit', $benchmarkCase, absolute: false))
+        ->assertNoSmoke()
+        ->assertAttribute('[data-benchmark-attachments="final"] [data-benchmark-attachment-open]', 'href', route('admin.benchmarks.cases.attachments.show', [$benchmarkCase, $attachment]))
+        ->assertSeeIn('[data-benchmark-attachments="final"] [data-benchmark-attachment-open]', 'screenshot.png')
+        ->assertMissing('[data-benchmark-attachments="final"] [data-benchmark-attachment-input]')
+        ->attach('[data-benchmark-attachments="0"] [data-benchmark-attachment-input]', base_path('tests/Fixtures/stuck-log.txt'))
+        ->assertSeeIn('[data-benchmark-attachments="0"] [data-benchmark-attachment]', 'stuck-log.txt')
+        ->assertMissing('[data-benchmark-attachments="0"] [data-benchmark-attachment-input]');
+});
+
+test('a drafted attachment links to its admin preview and a newly picked file to a local preview', function (): void {
+    Storage::fake('local');
+    $this->actingAs(User::factory()->admin()->create());
+    [$record, $chatAttachment] = benchmarkBrowserCapturedChatTurn();
+    $preview = route('admin.benchmarks.cases.draft-attachments.show', [$record, $chatAttachment]);
+    $openLog = '[data-benchmark-attachments="final"] [data-benchmark-attachment]:nth-child(2) [data-benchmark-attachment-open]';
+    $openImage = '[data-benchmark-attachments="final"] [data-benchmark-attachment]:nth-child(3) [data-benchmark-attachment-open]';
+
+    $page = visit(route('admin.benchmarks.cases.create', ['from_usage' => $record->id], absolute: false))
+        ->assertNoSmoke()
+        ->assertAttribute('[data-benchmark-attachments="final"] [data-benchmark-attachment]:first-child [data-benchmark-attachment-open]', 'href', $preview)
+        ->assertSeeIn('[data-benchmark-attachments="final"] [data-benchmark-attachment]:first-child [data-benchmark-attachment-open]', 'screenshot.png')
+        ->assertSeeIn('[data-benchmark-attachments="final"] [data-benchmark-attachment-pending]', 'copied on save')
+        ->assertScript(sprintf("fetch(%s).then((response) => response.status + ' ' + response.headers.get('content-type'))", json_encode($preview)), '200 image/png')
+        ->attach('[data-benchmark-attachments="final"] [data-benchmark-attachment-input]', base_path('tests/Fixtures/stuck-log.txt'))
+        ->attach('[data-benchmark-attachments="final"] [data-benchmark-attachment-input]', base_path('tests/Fixtures/screenshot.png'))
+        ->assertSeeIn($openLog, 'stuck-log.txt')
+        ->assertSeeIn($openImage, 'screenshot.png')
+        ->assertScript(sprintf("document.querySelector('%s').href.startsWith('blob:')", $openLog), true)
+        ->assertAttribute($openLog, 'download', 'stuck-log.txt')
+        ->assertAttributeMissing($openImage, 'download')
+        ->assertScript(sprintf("fetch(document.querySelector('%s').href).then((response) => response.text()).then((text) => text.length > 0)", $openLog), true);
+
+    $logUrl = $page->script(sprintf("document.querySelector('%s').href", $openLog));
+
+    $page->click('[data-benchmark-attachments="final"] [data-benchmark-attachment]:nth-child(2) [data-benchmark-attachment-remove]')
+        ->assertMissing($openImage)
+        ->assertScript(sprintf("fetch(%s).then(() => 'still open', () => 'revoked')", json_encode($logUrl)), 'revoked');
+});
+
 test('a captured chat turn shows its attachment as a pending copy and copies it on save', function (): void {
     Storage::fake('local');
     $this->actingAs(User::factory()->admin()->create());
-    $conversationId = (string) Str::uuid();
-    $turnAt = now()->startOfSecond()->subMinute();
-    $chatAttachment = ChatAttachment::factory()->create(['conversation_id' => $conversationId]);
-    DB::table('agent_conversations')->insert(['id' => $conversationId, 'title' => 'T', 'created_at' => $turnAt, 'updated_at' => $turnAt]);
-    DB::table('agent_conversation_messages')->insert([
-        'id' => (string) Str::uuid7(), 'conversation_id' => $conversationId, 'agent' => MediaAgent::class,
-        'role' => 'user', 'content' => 'What does this error mean?', 'steps' => '[]', 'usage' => '[]', 'meta' => '[]',
-        'attachments' => json_encode([['type' => 'stored-image', 'name' => null, 'path' => $chatAttachment->path, 'disk' => 'local']]),
-        'created_at' => $turnAt, 'updated_at' => $turnAt,
-    ]);
-    $record = AiUsageRecord::factory()->create([
-        'agent_class' => MediaAgent::class, 'kind' => AiUsageKind::Text, 'conversation_id' => $conversationId, 'created_at' => $turnAt,
-        'prompt_text' => "What does this error mean?\n\nAttachments: screenshot.png",
-    ]);
+    [$record] = benchmarkBrowserCapturedChatTurn();
 
     visit(route('admin.benchmarks.cases.create', ['from_usage' => $record->id], absolute: false))
         ->assertNoSmoke()
@@ -337,6 +375,7 @@ test('a decision case is built from a webhook event with a scope and a prompt pr
         ->assertNoSmoke()
         ->select('[data-benchmark-task]', 'decision')
         ->assertAttribute('[data-benchmark-decision-source="event"]', 'aria-pressed', 'true')
+        ->assertAttribute('[data-filter-strip]:has([data-benchmark-decision-source])', 'aria-label', 'Decision case input')
         ->assertMissing('[data-benchmark-prompt]')
         ->select('[data-benchmark-event-service]', 'radarr')
         ->fill('[data-benchmark-event-type]', 'Grab')
@@ -391,6 +430,36 @@ test('a payload that is not a JSON object shows an inline error and blocks the s
     expect(BenchmarkCase::query()->count())->toBe(0);
 });
 
+test('an empty event type shows an inline error and blocks the save', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit(route('admin.benchmarks.cases.create', absolute: false))
+        ->assertNoSmoke()
+        ->select('[data-benchmark-task]', 'decision')
+        ->fill('[data-benchmark-event-type]', '   ')
+        ->fill('[data-benchmark-name]', 'No event type')
+        ->click('[data-benchmark-save]')
+        ->assertSeeIn('[data-benchmark-event-type-error]', 'The event type is required.')
+        ->assertVisible('[data-benchmark-blocked]')
+        ->fill('[data-benchmark-event-type]', 'Grab')
+        ->assertDontSeeIn('[data-benchmark-event-type-error]', 'The event type is required.')
+        ->assertMissing('[data-benchmark-blocked]');
+
+    expect(BenchmarkCase::query()->count())->toBe(0);
+});
+
+test('the prompt preview is announced and its error is an alert', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+
+    visit(route('admin.benchmarks.cases.create', absolute: false))
+        ->assertNoSmoke()
+        ->select('[data-benchmark-task]', 'decision')
+        ->assertAttribute('[data-benchmark-prompt-preview]', 'aria-live', 'polite')
+        ->assertAttribute('[data-benchmark-prompt-preview]', 'aria-labelledby', 'benchmark-prompt-preview-label')
+        ->assertSeeIn('#benchmark-prompt-preview-label', 'Prompt the agent will see')
+        ->assertAttribute('[data-benchmark-prompt-preview-status]', 'role', 'alert');
+});
+
 test('a fresh decision case shows no preview error until an event type is typed', function (): void {
     $this->actingAs(User::factory()->admin()->create());
 
@@ -422,3 +491,28 @@ test('switching an off-catalog event case to free text saves without an event ke
 
     expect($benchmarkCase->fresh()->input)->not->toHaveKey('event');
 });
+
+/**
+ * A captured chat turn whose stored screenshot a case drafted from its usage row copies in.
+ *
+ * @return array{0: AiUsageRecord, 1: ChatAttachment}
+ */
+function benchmarkBrowserCapturedChatTurn(): array
+{
+    $conversationId = (string) Str::uuid();
+    $turnAt = now()->startOfSecond()->subMinute();
+    $chatAttachment = ChatAttachment::factory()->create(['conversation_id' => $conversationId]);
+    DB::table('agent_conversations')->insert(['id' => $conversationId, 'title' => 'T', 'created_at' => $turnAt, 'updated_at' => $turnAt]);
+    DB::table('agent_conversation_messages')->insert([
+        'id' => (string) Str::uuid7(), 'conversation_id' => $conversationId, 'agent' => MediaAgent::class,
+        'role' => 'user', 'content' => 'What does this error mean?', 'steps' => '[]', 'usage' => '[]', 'meta' => '[]',
+        'attachments' => json_encode([['type' => 'stored-image', 'name' => null, 'path' => $chatAttachment->path, 'disk' => 'local']]),
+        'created_at' => $turnAt, 'updated_at' => $turnAt,
+    ]);
+    $record = AiUsageRecord::factory()->create([
+        'agent_class' => MediaAgent::class, 'kind' => AiUsageKind::Text, 'conversation_id' => $conversationId, 'created_at' => $turnAt,
+        'prompt_text' => "What does this error mean?\n\nAttachments: screenshot.png",
+    ]);
+
+    return [$record, $chatAttachment];
+}

@@ -18,6 +18,7 @@ test('an admin picks a second opinion on an approval rule', function (): void {
     visit(route('actions.rules.index', absolute: false))
         ->assertNoSmoke()
         ->assertSeeIn('[data-rule-second-opinion="grab_release"]', '—')
+        ->assertAttribute('[data-rule-second-opinion="monitor_series"] [data-filter-strip]', 'aria-label', 'Monitor series: second opinion')
         ->click('[data-rule-second-opinion="monitor_series"] [data-second-opinion-option="hold"]')
         ->assertAttribute('[data-rule-second-opinion="monitor_series"] [data-second-opinion-option="hold"]', 'aria-pressed', 'true')
         ->assertSee('Rule updated.');
@@ -76,7 +77,7 @@ test('a request the second opinion rejected says so', function (): void {
     $actionRequest = ActionRequest::factory()->secondOpinion(agrees: false, reason: 'Wrong series.', mode: 'reject')->create([
         'origin' => 'agent',
         'status' => ActionRequestStatus::Rejected,
-        'result' => ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Rejected by second opinion: Wrong series.'],
+        'result' => ['success' => false, 'reason' => 'second_opinion_rejected', 'rejection_reason' => 'Declined by second opinion: Wrong series.'],
     ]);
     $this->actingAs(User::factory()->admin()->create());
 
@@ -119,7 +120,7 @@ test('a request a reviewer rejected shows who rejected it', function (): void {
     visit(route('actions.requests.index', absolute: false))
         ->assertNoSmoke()
         ->click(sprintf('[data-action-row="%d"]', $actionRequest->id))
-        ->assertSeeIn('[data-action-rejected-by]', 'Rejected by')
+        ->assertSeeIn('[data-action-rejected-by]', 'Declined by')
         ->assertSeeIn('[data-action-rejected-by]', 'Rhea Reviewer')
         ->assertMissing('[data-action-approved-by]');
 });

@@ -154,7 +154,7 @@ test('the Search link is hidden on desktop and shown on mobile', function (): vo
     // the mobile-only nav entry rendered or not.
     //
     // The link counts pin the whole visible taxonomy in one number — 16 leaf
-    // links at desktop (3 Overview + 7 Media, including Subtitles, Calendar
+    // links at desktop (3 Overview + 7 Media, including Subtitle Center, Calendar
     // and Wanted + 6 Activity) and 17 at mobile where `Search` joins them.
     // Admin sub-group children are not counted at either width: their
     // parents are CollapsibleTrigger buttons and the closed
@@ -162,7 +162,7 @@ test('the Search link is hidden on desktop and shown on mobile', function (): vo
     visit('/dashboard')
         ->assertNoSmoke()
         ->assertDontSeeIn('[data-sidebar="content"]', 'Search')
-        ->assertSeeIn('[data-sidebar="content"]', 'Subtitles')
+        ->assertSeeIn('[data-sidebar="content"]', 'Subtitle Center')
         ->assertCount('[data-sidebar="content"] a', 16)
         ->resize(390, 844)
         ->click('[data-sidebar="trigger"]')
@@ -178,14 +178,14 @@ test('admin sub-groups start collapsed and reveal children on click', function (
         ->assertSeeIn('[data-sidebar="content"]', 'Configuration')
         ->assertSeeIn('[data-sidebar="content"]', 'Diagnostics')
         ->assertDontSeeIn('[data-sidebar="content"]', 'Connections')
-        ->assertDontSeeIn('[data-sidebar="content"]', 'Approval Rules')
+        ->assertDontSeeIn('[data-sidebar="content"]', 'Approval rules')
         ->click('[data-sidebar="content"] button:has-text("Configuration")')
         // Scoped: the dashboard body renders "0 connections" and "No service
         // connections configured.", either of which would satisfy an unscoped
         // assertSee('Connections') whether the group expanded or not.
         ->assertSeeIn('[data-sidebar="content"]', 'Connections')
         ->assertSeeIn('[data-sidebar="content"]', 'Users')
-        ->assertSeeIn('[data-sidebar="content"]', 'Approval Rules');
+        ->assertSeeIn('[data-sidebar="content"]', 'Approval rules');
 });
 
 test('the parent group auto-opens when a child page is current', function (): void {
@@ -233,7 +233,7 @@ test('the parent group auto-opens on a page nested under a child', function (): 
         // A sibling child, so this reads the whole sub-group rendering rather
         // than the one active row. Scoped: the create form has no such field,
         // but the sidebar is the only place this may be read from.
-        ->assertSeeIn('[data-sidebar="content"]', 'Approval Rules');
+        ->assertSeeIn('[data-sidebar="content"]', 'Approval rules');
 });
 
 test('an opened sub-group stays open across a navigation', function (): void {

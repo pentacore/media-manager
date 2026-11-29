@@ -7,6 +7,7 @@ use App\Models\BenchmarkCase;
 use App\Models\BenchmarkResult;
 use App\Models\BenchmarkRun;
 use App\Models\BenchmarkSchedule;
+use App\Services\AiBudget\AiBudgetExceededException;
 use App\Services\Benchmark\BenchmarkRegressionDetector;
 
 const REGRESSION_CANDIDATE = ['provider' => 'openai', 'model' => 'gpt-tier', 'reasoning' => 'provider_default'];
@@ -96,6 +97,17 @@ test('a run judged by another model is not a baseline', function (): void {
     expect(resolve(BenchmarkRegressionDetector::class)->detect($benchmarkRun))->toBe(['baseline_run_id' => null, 'regressions' => []]);
 });
 
+test('a run judged by another model is a baseline when no case is judged', function (): void {
+    $cases = BenchmarkCase::factory()->forTask(AiTask::Decision)->count(4)->create()->all();
+    $baseline = scheduledRunWith($this->schedule, $cases, array_fill(0, 4, [1.0, true]), ['judge' => ['provider' => 'openai', 'model' => 'old-judge', 'reasoning' => 'provider_default']]);
+    $benchmarkRun = scheduledRunWith($this->schedule, $cases, array_fill(0, 4, [0.0, false]));
+
+    $detected = resolve(BenchmarkRegressionDetector::class)->detect($benchmarkRun);
+
+    expect($detected['baseline_run_id'])->toBe($baseline->id)
+        ->and($detected['regressions'])->toHaveCount(1);
+});
+
 test('a candidate absent from earlier runs is skipped and another one still compares', function (): void {
     scheduledRunWith($this->schedule, $this->cases, array_fill(0, 4, [0.9, true]), candidate: ['provider' => 'openai', 'model' => 'gpt-old', 'reasoning' => 'provider_default']);
     $benchmarkRun = scheduledRunWith($this->schedule, $this->cases, array_fill(0, 4, [0.1, false]));
@@ -138,4 +150,18 @@ test('with two candidates listed in another order only the regressed one is repo
     expect($detected['baseline_run_id'])->toBe($baseline->id)
         ->and($detected['regressions'])->toHaveCount(1)
         ->and($detected['regressions'][0]['candidate'])->toBe($mini);
+});
+
+test('results the monthly hard cap refused are left out of the comparison', function (): void {
+    scheduledRunWith($this->schedule, $this->cases, array_fill(0, 4, [0.9, true]));
+    $benchmarkRun = BenchmarkRun::factory()->forSchedule($this->schedule)->completed()->withCandidates([REGRESSION_CANDIDATE])->create();
+    BenchmarkResult::factory()->forCase($benchmarkRun, $this->cases[0], 0)->scored(0.9, true)->create();
+
+    foreach (array_slice($this->cases, 1) as $case) {
+        BenchmarkResult::factory()->forCase($benchmarkRun, $case, 0)->failed(new AiBudgetExceededException(10.0, 5.0)->getMessage())->create();
+    }
+
+    $detected = resolve(BenchmarkRegressionDetector::class)->detect($benchmarkRun);
+
+    expect($detected['regressions'])->toBe([]);
 });

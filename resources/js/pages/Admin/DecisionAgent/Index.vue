@@ -6,7 +6,7 @@ import DecisionAgentSettingsController from '@/actions/App/Http/Controllers/Admi
 import { SecondOpinionEventOverrides } from '@/components/decision-agent';
 import type { SecondOpinionEventOverride } from '@/components/decision-agent';
 import InputError from '@/components/InputError.vue';
-import { Field, SettingsRow, Toggle } from '@/components/mm';
+import { Field, SettingsGrid, SettingsRow, Toggle } from '@/components/mm';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -27,6 +27,7 @@ interface DecisionAgentState {
     notify_on_suggest: boolean;
     notify_on_act: boolean;
     max_actions_per_run: number;
+    run_time_limit: number;
     second_opinion_engine: SecondOpinionEngine;
     second_opinion_jev_threshold: number;
     second_opinion_event_overrides: SecondOpinionEventOverride[];
@@ -44,6 +45,7 @@ const props = defineProps<{
         label: string;
     }>;
     classifierConfigured: boolean;
+    runTimeLimitBounds: { min: number; max: number };
 }>();
 
 defineOptions({
@@ -65,6 +67,7 @@ const form = useForm<DecisionAgentState>({
     notify_on_suggest: props.settings.notify_on_suggest,
     notify_on_act: props.settings.notify_on_act,
     max_actions_per_run: props.settings.max_actions_per_run,
+    run_time_limit: props.settings.run_time_limit,
     second_opinion_engine: props.settings.second_opinion_engine,
     second_opinion_jev_threshold: props.settings.second_opinion_jev_threshold,
     second_opinion_event_overrides:
@@ -122,7 +125,10 @@ function submit(): void {
 <template>
     <Head title="Decision Agent" />
 
-    <div class="flex max-w-3xl flex-col gap-4 p-5">
+    <div
+        class="flex max-w-3xl flex-col gap-4 p-5 xl:max-w-none"
+        data-decision-agent-page
+    >
         <!-- Hero -->
         <div>
             <div class="mb-1.5 text-[13px] text-muted-foreground">
@@ -135,7 +141,7 @@ function submit(): void {
                 The autonomous agent reacts to inbound webhook events and
                 proposes actions through the approval pipeline. Suggest-vs-act
                 is governed per-action by
-                <span class="font-mono-tabular">Approval Rules</span>; this page
+                <span class="font-mono-tabular">Approval rules</span>; this page
                 controls which events wake it and what it may attempt.
             </p>
             <p class="mt-2 text-[13px]">
@@ -154,7 +160,7 @@ function submit(): void {
             class="rounded-xl border border-border bg-card p-6"
             @submit.prevent="submit"
         >
-            <div class="flex flex-col gap-5">
+            <SettingsGrid>
                 <!-- Enabled -->
                 <SettingsRow data-decision-agent-enabled-row>
                     <template #label>
@@ -183,10 +189,10 @@ function submit(): void {
                     </div>
                 </SettingsRow>
 
-                <Separator />
+                <Separator class="col-span-full xl:hidden" />
 
                 <!-- Event allowlist -->
-                <SettingsRow>
+                <SettingsRow wide>
                     <template #label>
                         <Field
                             label-id="decision-agent-event-allowlist-label"
@@ -246,7 +252,7 @@ function submit(): void {
                     </div>
                 </SettingsRow>
 
-                <Separator />
+                <Separator class="col-span-full xl:hidden" />
 
                 <!-- Manual import capability -->
                 <SettingsRow>
@@ -254,7 +260,7 @@ function submit(): void {
                         <Field
                             for="decision-agent-manual-import"
                             label="Manual-import resolution"
-                            hint="Lets the agent resolve stuck Sonarr/Radarr imports. Ambiguous imports are always queued for approval regardless of the action rule."
+                            hint="Lets the agent resolve stuck Sonarr/Radarr imports. Ambiguous imports are always queued for approval regardless of the approval rule."
                         >
                             <span />
                         </Field>
@@ -279,7 +285,7 @@ function submit(): void {
                     </div>
                 </SettingsRow>
 
-                <Separator />
+                <Separator class="col-span-full xl:hidden" />
 
                 <!-- Notifications -->
                 <SettingsRow>
@@ -324,7 +330,7 @@ function submit(): void {
                     </div>
                 </SettingsRow>
 
-                <Separator />
+                <Separator class="col-span-full xl:hidden" />
 
                 <!-- Per-run cap -->
                 <SettingsRow>
@@ -354,15 +360,43 @@ function submit(): void {
                     </div>
                 </SettingsRow>
 
-                <Separator />
+                <SettingsRow>
+                    <template #label>
+                        <Field
+                            for="decision-agent-run-time-limit"
+                            label="Run time limit"
+                            :hint="`Seconds one decision run may take, ${props.runTimeLimitBounds.min}–${props.runTimeLimitBounds.max}. Each agent step is cut to the time left; a run that reaches the limit is recorded as failed. The second opinion is skipped (and the action held) when less than a minute is left.`"
+                        >
+                            <span />
+                        </Field>
+                    </template>
+                    <div>
+                        <Input
+                            id="decision-agent-run-time-limit"
+                            aria-describedby="decision-agent-run-time-limit-hint"
+                            v-model.number="form.run_time_limit"
+                            type="number"
+                            :min="props.runTimeLimitBounds.min"
+                            :max="props.runTimeLimitBounds.max"
+                            class="h-8 max-w-[120px] text-sm"
+                            data-decision-agent-run-time-limit
+                        />
+                        <InputError
+                            :message="form.errors.run_time_limit"
+                            class="mt-1"
+                        />
+                    </div>
+                </SettingsRow>
+
+                <Separator class="col-span-full xl:hidden" />
 
                 <!-- Second opinion -->
-                <SettingsRow>
+                <SettingsRow wide>
                     <template #label>
                         <Field
                             label-id="decision-agent-second-opinion-label"
                             label="Second opinion"
-                            hint="How automated proposals are double-checked on the action types you choose under Approval Rules. A failed check always holds the action for approval."
+                            hint="How automated proposals are double-checked on the action types you choose under Approval rules. A failed check always holds the action for approval."
                         >
                             <span />
                         </Field>
@@ -449,13 +483,14 @@ function submit(): void {
                                 form.second_opinion_jev_threshold
                             "
                             :classifier-configured="classifierConfigured"
+                            :dirty="form.isDirty"
                             :errors="formErrors"
                             @structure-change="clearOverrideErrors"
                         />
                     </div>
                 </SettingsRow>
 
-                <div class="flex justify-end pt-2">
+                <div class="col-span-full flex justify-end pt-2">
                     <Button
                         size="sm"
                         type="submit"
@@ -465,7 +500,7 @@ function submit(): void {
                         Save settings
                     </Button>
                 </div>
-            </div>
+            </SettingsGrid>
         </form>
     </div>
 </template>
