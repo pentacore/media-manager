@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Emby;
 
+use App\Broadcasting\LiveChannels;
 use App\Enums\ServiceType;
+use App\Events\EmbyPlaybackUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceConnection;
 use App\Services\Emby\EmbyClient;
@@ -52,7 +54,7 @@ class NowPlayingController extends Controller
                         'is_paused' => $s['PlayState']['IsPaused'] ?? false,
                     ] : null,
                 ], array_filter($sessions, fn (array $s): bool => isset($s['NowPlayingItem']))));
-            }),
+            })->live(on: EmbyPlaybackUpdated::class, channel: LiveChannels::embyActivity()),
         ]);
     }
 }

@@ -6,7 +6,9 @@ use App\Enums\ActionRequestStatus;
 use App\Models\ActionRequest;
 use App\Models\ActivityLog;
 use App\Models\EmbyActivity;
+use App\Models\ServiceConnection;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 
 /*
  * The pages that patch rows in place from broadcasts (not live props) re-read
@@ -347,4 +349,107 @@ test('a reconnect buffer does not leak into a later page reseed', function (): v
 
     // (No assertNoSmoke: the failed reload is a deliberate network error.)
     $webpage->assertDontSee('Example Leaked Show');
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function nowPlayingExampleSession(): array
+{
+    return [
+        'Id' => 'example-session-1',
+        'UserName' => 'Example User',
+        'Client' => 'Example Client',
+        'DeviceName' => 'Example Device',
+        'NowPlayingItem' => ['Id' => 'item-1', 'Name' => 'Example Movie', 'Type' => 'Movie', 'RunTimeTicks' => 18_000_000_000],
+        'PlayState' => ['PositionTicks' => 6_000_000_000, 'IsPaused' => false],
+    ];
+}
+
+test('now playing reloads its sessions after a reconnect', function (): void {
+    ServiceConnection::factory()->emby()->create(['url' => 'http://emby.example.test']);
+    $sessions = [];
+    fakeServiceHttp(function () use (&$sessions) {
+        return Http::response($sessions);
+    });
+    $this->actingAs(User::factory()->create());
+
+    $webpage = visit(route('monitoring.now-playing', absolute: false))
+        ->assertNoSmoke()
+        ->assertSee('No active playback sessions');
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    // Started while the connection was down: no broadcast reaches the page.
+    $sessions = [nowPlayingExampleSession()];
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-session-card]') !== null"));
+    $webpage->wait(1.5);
+
+    expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'sessions'))->toHaveCount(1);
+    $webpage->assertSee('Example Movie')
+        ->assertNoSmoke();
+});
+
+test('now playing shows the empty state after a reconnect with no sessions', function (): void {
+    ServiceConnection::factory()->emby()->create(['url' => 'http://emby.example.test']);
+    $sessions = [nowPlayingExampleSession()];
+    fakeServiceHttp(function () use (&$sessions) {
+        return Http::response($sessions);
+    });
+    $this->actingAs(User::factory()->create());
+
+    $webpage = visit(route('monitoring.now-playing', absolute: false))
+        ->assertNoSmoke()
+        ->assertSee('Example Movie');
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    // Stopped while the connection was down.
+    $sessions = [];
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-session-card]') === null"));
+
+    $webpage->assertSee('No active playback sessions')
+        ->assertDontSee('Example Movie')
+        ->assertNoSmoke();
+});
+
+test('now playing reloads its sessions when playback is broadcast', function (): void {
+    ServiceConnection::factory()->emby()->create(['url' => 'http://emby.example.test']);
+    $sessions = [];
+    fakeServiceHttp(function () use (&$sessions) {
+        return Http::response($sessions);
+    });
+    $this->actingAs(User::factory()->create());
+
+    $webpage = visit(route('monitoring.now-playing', absolute: false))
+        ->assertNoSmoke()
+        ->assertSee('No active playback sessions');
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $sessions = [nowPlayingExampleSession()];
+
+    $webpage->script(echoEmitScript('emby.activity', 'EmbyPlaybackUpdated', [
+        'id' => 1,
+        'emby_user_link_id' => 1,
+        'user_id' => null,
+        'media_type' => 'Movie',
+        'media_title' => 'Example Movie',
+        'series_title' => null,
+        'action' => 'started',
+        'play_position' => 0,
+        'duration_ticks' => 18_000_000_000,
+        'emby_username' => 'Example User',
+        'created_at' => '2026-10-12T10:00:00.000000Z',
+        'updated_at' => '2026-10-12T10:00:00.000000Z',
+    ]));
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-session-card]') !== null"));
+
+    expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'sessions'))->not->toBeEmpty();
+    $webpage->assertSee('Example Movie')
+        ->assertNoSmoke();
 });
