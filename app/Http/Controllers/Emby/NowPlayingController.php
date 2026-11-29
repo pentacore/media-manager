@@ -54,7 +54,7 @@ class NowPlayingController extends Controller
                         'is_paused' => $s['PlayState']['IsPaused'] ?? false,
                     ] : null,
                 ], array_filter($sessions, fn (array $s): bool => isset($s['NowPlayingItem']))));
-            })->live(on: EmbyPlaybackUpdated::class, channel: LiveChannels::embyActivity()),
+            })->live(on: EmbyPlaybackUpdated::class, channel: LiveChannels::embyActivity(), throttle: 1500),
         ]);
     }
 }

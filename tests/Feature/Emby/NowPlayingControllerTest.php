@@ -121,5 +121,6 @@ test('now playing sessions are a live prop on the emby activity channel', functi
         'channel' => ['name' => 'emby.activity', 'type' => 'private'],
         'events' => ['EmbyPlaybackUpdated'],
     ]])
+        ->and($page['liveProps']['sessions']['throttle'])->toBe(1500)
         ->and($page['liveProps'])->toHaveCount(1);
 });

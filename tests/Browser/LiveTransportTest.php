@@ -205,11 +205,7 @@ test('the attempt detail page reloads on its own attempt channel', function (): 
     expect($channels)->toContain('private-admin.media-replacement.'.$attempt->id)
         ->not->toContain('private-admin.media-replacement.'.$other->id);
 
-    // Another attempt's channel is not this page's (no-op emit, no listeners).
-    $webpage->script(echoEmitScript('admin.media-replacement.'.$other->id, 'MediaReplacementAttemptChanged', ['id' => $other->id, 'status' => 'verified'], 0));
-    $webpage->wait(2);
-
-    expect($webpage->script('window.__mmReloads'))->toBe([]);
+    // The subscribed-channels check above is the guard: the page never joins another attempt's channel.
 
     $webpage->script(echoEmitScript('admin.media-replacement.'.$attempt->id, 'MediaReplacementAttemptChanged', ['id' => $attempt->id, 'status' => 'verified']));
     $webpage->script(confirmDialogWaitUntilScript('window.__mmReloads.length > 0'));

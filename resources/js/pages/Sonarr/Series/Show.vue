@@ -92,6 +92,10 @@ function deepLinkKey(url: string): string | null {
  * deferred `episodes` are being applied would leave the seasons on their
  * skeletons for good (`CurrentPage.set` in @inertiajs/core 3.11 bails when
  * a newer set changed its `componentId`). The cleanup waits for it instead.
+ *
+ * One boolean covers every visit, so an unrelated visit's `finish` can clear
+ * it early (a sub-millisecond overlap). An interrupted cached response can
+ * leave it set until the next `finish`, which only delays the URL cleanup.
  */
 let applyingResponse = false;
 let dropAfterResponse = false;

@@ -606,15 +606,9 @@ function formatAuditValue(value: unknown): string {
                     </button>
                 </div>
             </template>
-            <div class="ml-auto flex items-center gap-2">
-                <span
-                    v-if="missedReconnect"
-                    class="flex items-center gap-1.5 text-xs text-accent"
-                    data-activity-reconnect
-                >
-                    <Sparkles class="size-3.5" />
-                    Connection restored — new entries may have arrived.
-                </span>
+            <div
+                class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+            >
                 <span
                     v-if="newCount > 0"
                     class="flex items-center gap-1.5 text-xs text-accent"
@@ -622,6 +616,14 @@ function formatAuditValue(value: unknown): string {
                 >
                     <Sparkles class="size-3.5" />
                     {{ newCount }} new
+                </span>
+                <span
+                    v-if="missedReconnect"
+                    class="flex items-center gap-1.5 text-xs text-accent"
+                    data-activity-reconnect
+                >
+                    <Sparkles class="size-3.5" />
+                    Connection restored — new entries may have arrived.
                 </span>
                 <Button
                     v-if="newCount > 0 || missedReconnect"

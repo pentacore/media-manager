@@ -436,13 +436,15 @@ function currentFilter(): string {
             class="flex items-center justify-between rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm"
         >
             <span class="flex items-center gap-2 text-accent">
-                <Sparkles class="size-4" />
-                <span v-if="staleCount > 0">
-                    {{ staleCount }} new
-                    {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
-                </span>
-                <span v-if="missedReconnect">
-                    Connection restored — new entries may have arrived.
+                <Sparkles class="size-4 shrink-0" />
+                <span>
+                    <template v-if="staleCount > 0">
+                        {{ staleCount }} new
+                        {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
+                    </template>
+                    <template v-if="missedReconnect">
+                        Connection restored — new entries may have arrived.
+                    </template>
                 </span>
             </span>
             <Button size="sm" variant="ghost" @click="refresh()"
