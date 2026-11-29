@@ -83,6 +83,7 @@ const merge = computed(() => !hasFilter.value && onFirstPage.value);
 const {
     items: liveLogs,
     staleCount,
+    missedReconnect,
     pause,
     resume,
     reseed,
@@ -607,6 +608,14 @@ function formatAuditValue(value: unknown): string {
             </template>
             <div class="ml-auto flex items-center gap-2">
                 <span
+                    v-if="missedReconnect"
+                    class="flex items-center gap-1.5 text-xs text-accent"
+                    data-activity-reconnect
+                >
+                    <Sparkles class="size-3.5" />
+                    Connection restored — new entries may have arrived.
+                </span>
+                <span
                     v-if="newCount > 0"
                     class="flex items-center gap-1.5 text-xs text-accent"
                     data-activity-new-count
@@ -615,7 +624,7 @@ function formatAuditValue(value: unknown): string {
                     {{ newCount }} new
                 </span>
                 <Button
-                    v-if="newCount > 0"
+                    v-if="newCount > 0 || missedReconnect"
                     variant="ghost"
                     size="sm"
                     class="h-6 px-2 text-xs"

@@ -43,6 +43,12 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
 export interface UseRealtimeList<T> {
     items: Ref<T[]>;
     staleCount: Ref<number>;
+    /**
+     * A reconnect happened while paused: events sent meanwhile were lost and
+     * the list cannot count them. The page shows a notice; `resume()` and
+     * `reseed()` clear it.
+     */
+    missedReconnect: Ref<boolean>;
     isPaused: Ref<boolean>;
     pause: () => void;
     resume: () => void;
@@ -81,7 +87,7 @@ export function useRealtimeList<T, TPayload = T>({
     let leases: ChannelLease[] = [];
     let stopReconnect: (() => void) | null = null;
     // A reconnect that happened while paused: resume() refreshes once for it.
-    let missedReconnect = false;
+    const missedReconnect = ref(false);
 
     function upsert(row: T): void {
         const key = row[keyField];
@@ -128,7 +134,7 @@ export function useRealtimeList<T, TPayload = T>({
 
     function catchUp(): void {
         if (isPaused.value) {
-            missedReconnect = true;
+            missedReconnect.value = true;
 
             return;
         }
@@ -155,7 +161,7 @@ export function useRealtimeList<T, TPayload = T>({
         leases = [];
         stopReconnect?.();
         stopReconnect = null;
-        missedReconnect = false;
+        missedReconnect.value = false;
     }
 
     function pause(): void {
@@ -166,8 +172,8 @@ export function useRealtimeList<T, TPayload = T>({
         isPaused.value = false;
         staleCount.value = 0;
 
-        if (missedReconnect) {
-            missedReconnect = false;
+        if (missedReconnect.value) {
+            missedReconnect.value = false;
             refresh?.();
         }
     }
@@ -183,6 +189,7 @@ export function useRealtimeList<T, TPayload = T>({
     function reseed(rows: T[]): void {
         items.value = [...rows];
         staleCount.value = 0;
+        missedReconnect.value = false;
     }
 
     onUnmounted(unsubscribe);
@@ -190,6 +197,7 @@ export function useRealtimeList<T, TPayload = T>({
     return {
         items,
         staleCount,
+        missedReconnect,
         isPaused,
         pause,
         resume,

@@ -113,7 +113,8 @@ test('a paused watch history waits for resume before reloading after a reconnect
     $webpage->wait(1.5);
 
     expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'activities'))->toBe([]);
-    $webpage->assertMissing('[data-watch-stale]');
+    // The list cannot say what it missed, so it says so.
+    $webpage->assertSeeIn('[data-watch-stale]', 'Connection restored');
 
     // Back to the first page (a preserveState visit) resumes the list, which
     // catches up once.
@@ -124,6 +125,61 @@ test('a paused watch history waits for resume before reloading after a reconnect
     expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'activities'))->toBe(['activities']);
     $webpage->assertCount('[data-watch-row]', 25)
         ->assertMissing('[data-watch-stale]')
+        ->assertNoSmoke();
+});
+
+test('a paused watch history shows the count and the reconnect line together', function (): void {
+    EmbyActivity::factory()->count(26)->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('monitoring.watch-history', ['page' => 2], absolute: false))
+        ->assertNoSmoke()
+        ->assertCount('[data-watch-row]', 1);
+    $webpage->script(appHydratedScript());
+
+    // Stored for real, so the Refresh below reads a changed page.
+    $new = EmbyActivity::factory()->create();
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(echoEmitScript('emby.activity', 'EmbyPlaybackUpdated', [
+        'id' => $new->id,
+        'emby_user_link_id' => 1,
+        'user_id' => null,
+        'media_type' => 'Episode',
+        'media_title' => 'Example Show',
+        'series_title' => 'Example Series',
+        'action' => 'stopped',
+        'play_position' => 1_200_000_000,
+        'duration_ticks' => 18_000_000_000,
+        'emby_username' => 'Example User',
+        'created_at' => '2026-10-12T10:00:00.000000Z',
+        'updated_at' => '2026-10-12T10:00:00.000000Z',
+    ], 2));
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-watch-stale]')?.innerText.includes('1 new')"));
+
+    $webpage->assertSeeIn('[data-watch-stale]', '1 new entry arrived.')
+        ->assertSeeIn('[data-watch-stale]', 'Connection restored')
+        ->click('[data-watch-stale] button');
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-watch-stale]') === null"));
+
+    $webpage->assertMissing('[data-watch-stale]')
+        ->assertNoSmoke();
+});
+
+test('a filtered activity log shows the reconnect notice', function (): void {
+    ActivityLog::factory()->create(['description' => 'Example activity.']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('activity-log', ['category' => 'activity'], absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-activity-reconnect]') !== null"));
+    $webpage->wait(1.5);
+
+    expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'logs'))->toBe([]);
+    $webpage->assertSeeIn('[data-activity-reconnect]', 'Connection restored')
         ->assertNoSmoke();
 });
 

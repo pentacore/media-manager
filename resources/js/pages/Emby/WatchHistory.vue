@@ -108,6 +108,7 @@ function liveActivityRow(payload: PlaybackPayload): Activity {
 const {
     items: liveActivities,
     staleCount,
+    missedReconnect,
     pause,
     resume,
     reseed,
@@ -430,14 +431,19 @@ function currentFilter(): string {
 
         <!-- Stale notice -->
         <div
-            v-if="staleCount > 0"
+            v-if="staleCount > 0 || missedReconnect"
             data-watch-stale
             class="flex items-center justify-between rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm"
         >
             <span class="flex items-center gap-2 text-accent">
                 <Sparkles class="size-4" />
-                {{ staleCount }} new
-                {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
+                <span v-if="staleCount > 0">
+                    {{ staleCount }} new
+                    {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
+                </span>
+                <span v-if="missedReconnect">
+                    Connection restored — new entries may have arrived.
+                </span>
             </span>
             <Button size="sm" variant="ghost" @click="refresh">Refresh</Button>
         </div>
