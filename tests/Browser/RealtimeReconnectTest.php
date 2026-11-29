@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\ActionRequestStatus;
+use App\Jobs\RefreshAiPricesJob;
 use App\Models\ActionRequest;
 use App\Models\ActivityLog;
 use App\Models\EmbyActivity;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 /*
  * The pages that patch rows in place from broadcasts (not live props) re-read
@@ -208,19 +210,28 @@ test('the nav counts reload after a reconnect', function (): void {
 test('the AI prices reload their rows and refresh state after a reconnect', function (): void {
     $this->actingAs(User::factory()->admin()->create());
 
-    $webpage = visit(route('admin.ai-prices.index', absolute: false))->assertNoSmoke();
+    // A refresh is running when the page loads: the button shows it.
+    Cache::put(RefreshAiPricesJob::LOCK_KEY, 'example-owner', RefreshAiPricesJob::LOCK_TTL);
+
+    $webpage = visit(route('admin.ai-prices.index', absolute: false))
+        ->assertNoSmoke()
+        ->assertAttribute('[data-ai-prices-refresh]', 'data-refreshing', 'true');
     $webpage->script(appHydratedScript());
     $webpage->script(reloadRecorderScript());
 
+    // It finished while the connection was down: no broadcast reaches the page.
+    Cache::forget(RefreshAiPricesJob::LOCK_KEY);
+
     $webpage->script(realtimeReconnectScript());
-    $webpage->script(confirmDialogWaitUntilScript("(window.__mmReloads ?? []).some((only) => only.split(',').includes('prices'))"));
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-ai-prices-refresh]').dataset.refreshing === 'false'"));
     $webpage->wait(1.5);
 
     $priceReloads = realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'prices');
 
     expect($priceReloads)->toHaveCount(1)
         ->and(explode(',', $priceReloads[0]))->toContain('prices', 'refresh_running');
-    $webpage->assertNoSmoke();
+    $webpage->assertAttribute('[data-ai-prices-refresh]', 'data-refreshing', 'false')
+        ->assertNoSmoke();
 });
 
 /**

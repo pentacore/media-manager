@@ -136,6 +136,49 @@ test('the Whisparr library and title page reload after a Whisparr webhook was pr
     expect($title->script(libraryLiveReloadCountScript('item')))->toBe(1);
 });
 
+test('a Whisparr V2 title page reloads its scenes after a processed webhook', function (): void {
+    $whisparr = ServiceConnection::factory()->whisparr()->whisparrVersion(WhisparrVersion::V2)->create(['url' => 'http://whisparr.local:6969', 'api_key' => 'k']);
+    Http::fake([
+        'whisparr.local:6969/api/v3/series/31*' => Http::response(['id' => 31, 'title' => 'Example Site', 'year' => 2024, 'monitored' => true, 'qualityProfileId' => 1, 'images' => [], 'statistics' => ['episodeCount' => 0, 'episodeFileCount' => 0, 'sizeOnDisk' => 0]]),
+        'whisparr.local:6969/api/v3/episode*' => Http::response([]),
+        'whisparr.local:6969/api/v3/qualityprofile' => Http::response([['id' => 1, 'name' => 'Any']]),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $title = visit(route('media.whisparr.show', ['id' => 31], absolute: false))
+        ->assertNoSmoke()
+        ->assertSeeIn('[data-whisparr-show-title]', 'Example Site');
+    $title->script(appHydratedScript());
+    $title->script(reloadRecorderScript());
+    $title->script(echoEmitScript('webhooks.whisparr.'.$whisparr->id, 'WebhookEventProcessed', libraryLiveProcessed('whisparr', $whisparr->id)));
+    $title->script(confirmDialogWaitUntilScript("window.__mmReloads.some((only) => only.split(',').includes('scenes'))"));
+    $title->wait(1.5);
+
+    $reloads = $title->script('window.__mmReloads');
+    expect($reloads)->toHaveCount(1)
+        ->and(explode(',', (string) $reloads[0]))->toContain('item', 'scenes');
+});
+
+test('a Whisparr V3 title page records no scenes reload after a processed webhook', function (): void {
+    $whisparr = ServiceConnection::factory()->whisparr()->whisparrVersion(WhisparrVersion::V3)->create(['url' => 'http://whisparr.local:6969', 'api_key' => 'k']);
+    Http::fake([
+        'whisparr.local:6969/api/v3/movie/21*' => Http::response(['id' => 21, 'title' => 'Example Scene', 'year' => 2024, 'monitored' => true, 'hasFile' => false, 'qualityProfileId' => 1, 'images' => []]),
+        'whisparr.local:6969/api/v3/qualityprofile' => Http::response([['id' => 1, 'name' => 'Any']]),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $title = visit(route('media.whisparr.show', ['id' => 21], absolute: false))
+        ->assertNoSmoke()
+        ->assertSeeIn('[data-whisparr-show-title]', 'Example Scene');
+    $title->script(appHydratedScript());
+    $title->script(reloadRecorderScript());
+    $title->script(echoEmitScript('webhooks.whisparr.'.$whisparr->id, 'WebhookEventProcessed', libraryLiveProcessed('whisparr', $whisparr->id)));
+    $title->script(confirmDialogWaitUntilScript(sprintf('%s > 0', libraryLiveReloadCountScript('item'))));
+    $title->wait(1.5);
+
+    expect($title->script('window.__mmReloads'))->toBe(['item']);
+});
+
 test('a series page reloads only after its own Sonarr connection processed a webhook', function (): void {
     $sonarr = ServiceConnection::factory()->sonarr()->create(['url' => 'http://sonarr.local:8989', 'api_key' => 'k']);
     Http::fake([

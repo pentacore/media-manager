@@ -191,3 +191,30 @@ test('now playing reloads its sessions when playback is broadcast', function ():
     $webpage->assertSee('Example Movie')
         ->assertNoSmoke();
 });
+
+test('the attempt detail page reloads on its own attempt channel', function (): void {
+    $attempt = MediaReplacementAttempt::factory()->verified()->create();
+    $other = MediaReplacementAttempt::factory()->verified()->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('admin.media-replacement.attempts.show', $attempt, absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $channels = $webpage->script(echoSubscribedChannelsScript('admin.media-replacement.'.$attempt->id, 'MediaReplacementAttemptChanged'));
+    expect($channels)->toContain('private-admin.media-replacement.'.$attempt->id)
+        ->not->toContain('private-admin.media-replacement.'.$other->id);
+
+    // Another attempt's channel is not this page's (no-op emit, no listeners).
+    $webpage->script(echoEmitScript('admin.media-replacement.'.$other->id, 'MediaReplacementAttemptChanged', ['id' => $other->id, 'status' => 'verified'], 0));
+    $webpage->wait(2);
+
+    expect($webpage->script('window.__mmReloads'))->toBe([]);
+
+    $webpage->script(echoEmitScript('admin.media-replacement.'.$attempt->id, 'MediaReplacementAttemptChanged', ['id' => $attempt->id, 'status' => 'verified']));
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmReloads.length > 0'));
+    $webpage->wait(1.5);
+
+    expect($webpage->script('window.__mmReloads'))->toBe(['attempt']);
+    $webpage->assertNoSmoke();
+});

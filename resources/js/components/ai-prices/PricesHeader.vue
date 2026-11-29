@@ -36,6 +36,8 @@ const emit = defineEmits<{ refresh: [] }>();
                 variant="outline"
                 size="sm"
                 class="h-7 gap-1.5 text-xs"
+                data-ai-prices-refresh
+                :data-refreshing="refreshing ? 'true' : 'false'"
                 :disabled="refreshing"
                 @click="emit('refresh')"
             >
