@@ -28,7 +28,13 @@ jobs:
   release:
     name: semantic-release
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # Only a ci run from a push to this repo's main: a fork PR whose branch is
+    # also named main matches `branches: [main]` too, and this job holds the
+    # release PAT.
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository }}
     outputs:
       published: ${{ steps.sr.outputs.new_release_published }}
       version: ${{ steps.sr.outputs.new_release_version }}
@@ -39,19 +45,13 @@ jobs:
       # semantic-release refuses to publish ("local branch is behind remote").
       # Operating on the tip means we always release the latest commit.
       #
-      # The checkout persists RELEASE_DISPATCH_PAT, not GITHUB_TOKEN. The main
-      # ruleset requires status checks on every push and only the admin role
-      # bypasses it, so the chore(release) CHANGELOG commit has to be pushed
-      # as the admin's PAT (needs Contents: write). semantic-release pushes
-      # with these saved credentials when a dry-run push works, and only falls
-      # back to a GITHUB_TOKEN URL when it doesn't. The GitHub plugin (release,
-      # comments, labels) still uses GITHUB_TOKEN from the env below.
+      # No credentials are saved, so pnpm install's package scripts never see
+      # a token. semantic-release gets its push credential on its own step.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
           ref: ${{ github.event.workflow_run.head_branch }}
-          token: ${{ secrets.RELEASE_DISPATCH_PAT }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -73,9 +73,18 @@ jobs:
       # outputs it exposed are rebuilt here: a release leaves a new v* tag on the
       # chore(release) commit that @semantic-release/git made at HEAD (a re-run
       # on an already released tip finds the old tag and publishes nothing).
+      #
+      # The main ruleset requires status checks on every push and only the
+      # admin role bypasses it, so the chore(release) CHANGELOG commit and tag
+      # are pushed as the admin's RELEASE_DISPATCH_PAT (needs Contents: write).
+      # With no saved credentials semantic-release dry-runs a push with each
+      # token env var in order and uses the first that works; GIT_CREDENTIALS
+      # comes before GITHUB_TOKEN. The GitHub plugin (release, comments,
+      # labels) reads GH_TOKEN || GITHUB_TOKEN, so it keeps GITHUB_TOKEN.
       - id: sr
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_CREDENTIALS: x-access-token:${{ secrets.RELEASE_DISPATCH_PAT }}
         run: |
           before="$(git tag --points-at HEAD --list 'v*' | head -n 1)"
           pnpm exec semantic-release
