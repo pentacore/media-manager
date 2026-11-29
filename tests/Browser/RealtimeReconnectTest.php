@@ -222,3 +222,124 @@ test('the AI prices reload their rows and refresh state after a reconnect', func
         ->and(explode(',', $priceReloads[0]))->toContain('prices', 'refresh_running');
     $webpage->assertNoSmoke();
 });
+
+/**
+ * Holds the next partial reload whose `X-Inertia-Partial-Data` names $prop:
+ * its response is queued (not delivered) until `window.__mmReleaseHeld()`, or
+ * dropped as a network failure by `window.__mmFailHeld()`.
+ */
+function realtimeReconnectHoldScript(string $prop): string
+{
+    return sprintf(<<<'JS'
+        (() => {
+            window.__mmHeldQueue = [];
+            window.__mmHeldFinished = false;
+            document.addEventListener('inertia:finish', (event) => {
+                if (event.detail.visit.only.includes(%s)) {
+                    window.__mmHeldFinished = true;
+                }
+            });
+            window.__mmReleaseHeld = () => window.__mmHeldQueue.splice(0).forEach((held) => held.release());
+            window.__mmFailHeld = () => window.__mmHeldQueue.splice(0).forEach((held) => held.fail());
+            const setRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                if (String(name).toLowerCase() === 'x-inertia-partial-data') {
+                    this.__mmPartialData = String(value).split(',');
+                }
+                return setRequestHeader.call(this, name, value);
+            };
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function (body) {
+                if ((this.__mmPartialData ?? []).includes(%s) && window.__mmHeldQueue.length === 0 && !window.__mmHeldOnce) {
+                    window.__mmHeldOnce = true;
+                    const onload = this.onload;
+                    const onerror = this.onerror;
+                    this.onload = () => {};
+                    window.__mmHeldQueue.push({
+                        release: () => { if (onload) { onload.call(this); } },
+                        fail: () => { if (onerror) { onerror.call(this, new Event('error')); } },
+                    });
+                }
+                return send.call(this, body);
+            };
+        })()
+    JS, json_encode($prop, JSON_THROW_ON_ERROR), json_encode($prop, JSON_THROW_ON_ERROR));
+}
+
+test('the dashboard keeps an activity row that arrives during the reconnect reload', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('dashboard', absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(realtimeReconnectHoldScript('recentActivity'));
+
+    // Written while the connection was down: the held response carries it.
+    ActivityLog::factory()->create(['description' => 'Example missed activity.']);
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldQueue.length === 1'));
+
+    // Arrives after the server answered (the held response predates it).
+    $webpage->script(echoEmitScript('activity', 'ActivityLogCreated', [
+        'id' => 987654,
+        'action' => 'example.action',
+        'category' => 'activity',
+        'description' => 'Example row during reload.',
+        'user_name' => null,
+        'service_id' => null,
+        'service_name' => null,
+        'service_type' => null,
+        'subject_type' => null,
+        'subject_id' => null,
+        'metadata' => null,
+        'created_at' => '2026-11-29T10:00:00.000000Z',
+    ]));
+    $webpage->script(confirmDialogWaitUntilScript("document.body.innerText.includes('Example row during reload.')"));
+    $webpage->script('window.__mmReleaseHeld()');
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldFinished'));
+    $webpage->wait(1);
+
+    $webpage->assertSee('Example missed activity.')
+        ->assertSee('Example row during reload.')
+        ->assertNoSmoke();
+});
+
+test('a reconnect buffer does not leak into a later page reseed', function (): void {
+    EmbyActivity::factory()->count(26)->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('monitoring.watch-history', absolute: false))
+        ->assertNoSmoke()
+        ->assertCount('[data-watch-row]', 25);
+    $webpage->script(appHydratedScript());
+    $webpage->script(realtimeReconnectHoldScript('activities'));
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldQueue.length === 1'));
+    $webpage->script(echoEmitScript('emby.activity', 'EmbyPlaybackUpdated', [
+        'id' => 987654,
+        'emby_user_link_id' => 1,
+        'user_id' => null,
+        'media_type' => 'Episode',
+        'media_title' => 'Example Leaked Show',
+        'series_title' => 'Example Leaked Series',
+        'action' => 'stopped',
+        'play_position' => 1_200_000_000,
+        'duration_ticks' => 18_000_000_000,
+        'emby_username' => 'Example User',
+        'created_at' => '2026-11-29T10:00:00.000000Z',
+        'updated_at' => '2026-11-29T10:00:00.000000Z',
+    ], 2));
+    $webpage->script(confirmDialogWaitUntilScript("document.body.innerText.includes('Example Leaked Show')"));
+
+    // The reload fails: no reseed ever carries the buffered row.
+    $webpage->script('window.__mmFailHeld()');
+    $webpage->wait(1);
+
+    $webpage->click('[data-watch-page="2"]');
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelectorAll('[data-watch-row]').length === 1"));
+    $webpage->wait(1);
+
+    // (No assertNoSmoke: the failed reload is a deliberate network error.)
+    $webpage->assertDontSee('Example Leaked Show');
+});

@@ -121,7 +121,7 @@ const {
     cap: props.activities.meta.per_page,
     map: liveActivityRow,
     // A restored connection runs the "N new" refresh (hoisted, below).
-    refresh: () => refresh(),
+    refresh: (done) => refresh(done),
 });
 
 watch(
@@ -150,10 +150,10 @@ const visibleActivities = computed(() =>
     merge.value ? liveActivities.value : props.activities.data,
 );
 
-function refresh(): void {
+function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['activities'] });
+    router.reload({ only: ['activities'], onFinish: done });
 }
 
 const togglingPlayed = ref<number | null>(null);
@@ -445,7 +445,9 @@ function currentFilter(): string {
                     Connection restored — new entries may have arrived.
                 </span>
             </span>
-            <Button size="sm" variant="ghost" @click="refresh">Refresh</Button>
+            <Button size="sm" variant="ghost" @click="refresh()"
+                >Refresh</Button
+            >
         </div>
 
         <!-- Table -->

@@ -95,7 +95,7 @@ const {
     initial: props.logs.data,
     cap: props.logs.meta.per_page,
     // A restored connection runs the "N new" refresh (hoisted, below).
-    refresh: () => refresh(),
+    refresh: (done) => refresh(done),
 });
 
 // Audit rows arrive on their own admin-only channel. They are never merged
@@ -152,10 +152,10 @@ const visibleLogs = computed(() =>
     merge.value ? liveLogs.value : props.logs.data,
 );
 
-function refresh(): void {
+function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['logs'] });
+    router.reload({ only: ['logs'], onFinish: done });
     auditFeed.resume();
     auditFeed.pause();
 }
@@ -628,7 +628,7 @@ function formatAuditValue(value: unknown): string {
                     variant="ghost"
                     size="sm"
                     class="h-6 px-2 text-xs"
-                    @click="refresh"
+                    @click="refresh()"
                 >
                     Refresh
                 </Button>

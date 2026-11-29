@@ -1,4 +1,4 @@
-import { onUnmounted, ref } from 'vue';
+import { nextTick, onUnmounted, ref } from 'vue';
 import type { Ref } from 'vue';
 import { useWebSocket } from '@/composables/useWebSocket';
 import type { ChannelLease } from '@/composables/useWebSocket';
@@ -36,8 +36,15 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
      * Reverb connection comes back, since events sent meanwhile were lost.
      * A paused list remembers the missed reconnect and refreshes on
      * `resume()` instead; a reconnect never counts toward `staleCount`.
+     *
+     * A reconnect refresh passes `done`: call it when the reload finishes (a
+     * router visit's `onFinish`). Rows that arrive while the reload is in
+     * flight are kept and re-applied onto the reseed, since the response
+     * predates them; `done` ends that window when no reseed came (a failed
+     * reload). A refresh that ignores `done` keeps the window open until the
+     * next reseed.
      */
-    refresh?: () => void;
+    refresh?: (done: () => void) => void;
 }
 
 export interface UseRealtimeList<T> {
@@ -88,6 +95,11 @@ export function useRealtimeList<T, TPayload = T>({
     let stopReconnect: (() => void) | null = null;
     // A reconnect that happened while paused: resume() refreshes once for it.
     const missedReconnect = ref(false);
+    // A reconnect reload is in flight: rows that arrive meanwhile are kept in
+    // `buffered` and re-applied by the reseed that carries the (older) response.
+    let reloadInFlight = false;
+    let buffered: T[] = [];
+    let reloadToken = 0;
 
     function upsert(row: T): void {
         const key = row[keyField];
@@ -129,7 +141,43 @@ export function useRealtimeList<T, TPayload = T>({
             return;
         }
 
-        upsert(map ? map(payload) : (payload as unknown as T));
+        const row = map ? map(payload) : (payload as unknown as T);
+
+        upsert(row);
+
+        if (reloadInFlight) {
+            buffered = buffered.filter(
+                (kept) => kept[keyField] !== row[keyField],
+            );
+            buffered.push(row);
+        }
+    }
+
+    function endReload(): void {
+        reloadInFlight = false;
+        buffered = [];
+        reloadToken += 1;
+    }
+
+    function reloadAfterReconnect(): void {
+        if (!refresh) {
+            return;
+        }
+
+        endReload();
+        reloadInFlight = true;
+
+        const token = reloadToken;
+
+        refresh(() => {
+            // The prop watcher that reseeds flushes after the visit's
+            // success; wait for it so a successful reload applies the buffer.
+            void nextTick(() => {
+                if (token === reloadToken) {
+                    endReload();
+                }
+            });
+        });
     }
 
     function catchUp(): void {
@@ -139,7 +187,7 @@ export function useRealtimeList<T, TPayload = T>({
             return;
         }
 
-        refresh?.();
+        reloadAfterReconnect();
     }
 
     function subscribe(): void {
@@ -162,6 +210,7 @@ export function useRealtimeList<T, TPayload = T>({
         stopReconnect?.();
         stopReconnect = null;
         missedReconnect.value = false;
+        endReload();
     }
 
     function pause(): void {
@@ -174,7 +223,7 @@ export function useRealtimeList<T, TPayload = T>({
 
         if (missedReconnect.value) {
             missedReconnect.value = false;
-            refresh?.();
+            reloadAfterReconnect();
         }
     }
 
@@ -188,6 +237,12 @@ export function useRealtimeList<T, TPayload = T>({
      */
     function reseed(rows: T[]): void {
         items.value = [...rows];
+
+        if (reloadInFlight) {
+            buffered.forEach(upsert);
+        }
+
+        endReload();
         staleCount.value = 0;
         missedReconnect.value = false;
     }
