@@ -40,9 +40,9 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
      * A reconnect refresh passes `done`: call it when the reload finishes (a
      * router visit's `onFinish`). Rows that arrive while the reload is in
      * flight are kept and re-applied onto the reseed, since the response
-     * predates them; `done` ends that window when no reseed came (a failed
-     * reload). A refresh that ignores `done` keeps the window open until the
-     * next reseed.
+     * predates them; `done` ends that window (also for a failed reload,
+     * which brings no reseed); with two reloads pending it ends when the last
+     * finishes. A refresh must call `done`, or the window never closes.
      */
     refresh?: (done: () => void) => void;
 }
@@ -97,9 +97,10 @@ export function useRealtimeList<T, TPayload = T>({
     const missedReconnect = ref(false);
     // A reconnect reload is in flight: rows that arrive meanwhile are kept in
     // `buffered` and re-applied by the reseed that carries the (older) response.
-    let reloadInFlight = false;
+    let pendingReloads = 0;
     let buffered: T[] = [];
-    let reloadToken = 0;
+    // Bumped by unsubscribe(): a `done` from before it must not count.
+    let generation = 0;
 
     function upsert(row: T): void {
         const key = row[keyField];
@@ -145,7 +146,7 @@ export function useRealtimeList<T, TPayload = T>({
 
         upsert(row);
 
-        if (reloadInFlight) {
+        if (pendingReloads > 0) {
             buffered = buffered.filter(
                 (kept) => kept[keyField] !== row[keyField],
             );
@@ -154,9 +155,9 @@ export function useRealtimeList<T, TPayload = T>({
     }
 
     function endReload(): void {
-        reloadInFlight = false;
+        pendingReloads = 0;
         buffered = [];
-        reloadToken += 1;
+        generation += 1;
     }
 
     function reloadAfterReconnect(): void {
@@ -164,17 +165,31 @@ export function useRealtimeList<T, TPayload = T>({
             return;
         }
 
-        endReload();
-        reloadInFlight = true;
+        // A second reconnect while one reload is in flight keeps the buffer:
+        // the window closes only when no reconnect reload is pending.
+        pendingReloads += 1;
 
-        const token = reloadToken;
+        const startedIn = generation;
+        let finished = false;
 
         refresh(() => {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+
             // The prop watcher that reseeds flushes after the visit's
             // success; wait for it so a successful reload applies the buffer.
             void nextTick(() => {
-                if (token === reloadToken) {
-                    endReload();
+                if (startedIn !== generation) {
+                    return;
+                }
+
+                pendingReloads -= 1;
+
+                if (pendingReloads === 0) {
+                    buffered = [];
                 }
             });
         });
@@ -238,11 +253,10 @@ export function useRealtimeList<T, TPayload = T>({
     function reseed(rows: T[]): void {
         items.value = [...rows];
 
-        if (reloadInFlight) {
+        if (pendingReloads > 0) {
             buffered.forEach(upsert);
         }
 
-        endReload();
         staleCount.value = 0;
         missedReconnect.value = false;
     }

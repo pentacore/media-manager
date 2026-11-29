@@ -340,6 +340,11 @@ test('a reconnect buffer does not leak into a later page reseed', function (): v
     $webpage->script(confirmDialogWaitUntilScript("document.querySelectorAll('[data-watch-row]').length === 1"));
     $webpage->wait(1);
 
+    // Back on page 1 the live list shows again: a leaked buffer would be in it.
+    $webpage->click('[data-watch-page="1"]');
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelectorAll('[data-watch-row]').length === 25"));
+    $webpage->wait(1);
+
     // (No assertNoSmoke: the failed reload is a deliberate network error.)
     $webpage->assertDontSee('Example Leaked Show');
 });
