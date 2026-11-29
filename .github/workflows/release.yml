@@ -38,11 +38,20 @@ jobs:
       # merged after the triggering ci kicked off, head_sha is behind tip and
       # semantic-release refuses to publish ("local branch is behind remote").
       # Operating on the tip means we always release the latest commit.
+      #
+      # The checkout persists RELEASE_DISPATCH_PAT, not GITHUB_TOKEN. The main
+      # ruleset requires status checks on every push and only the admin role
+      # bypasses it, so the chore(release) CHANGELOG commit has to be pushed
+      # as the admin's PAT (needs Contents: write). semantic-release pushes
+      # with these saved credentials when a dry-run push works, and only falls
+      # back to a GITHUB_TOKEN URL when it doesn't. The GitHub plugin (release,
+      # comments, labels) still uses GITHUB_TOKEN from the env below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: true
           ref: ${{ github.event.workflow_run.head_branch }}
+          token: ${{ secrets.RELEASE_DISPATCH_PAT }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
