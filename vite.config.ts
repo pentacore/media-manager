@@ -21,7 +21,8 @@ const typefinderOptions = skipTypeGeneration
       : {};
 
 // Vitest sets VITEST. Unit tests need neither type generator, and typefinder rewrites
-// resources/js/typefinder from the running dev-server hook even with its build command off.
+// resources/js/typefinder from the running dev-server hook even with its build command off
+// (pentacore/Laravel-Typefinder#252).
 const underVitest = Boolean(process.env.VITEST);
 
 const confirmMessage =
