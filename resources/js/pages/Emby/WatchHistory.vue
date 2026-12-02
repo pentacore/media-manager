@@ -88,6 +88,20 @@ const merge = computed(
 );
 
 /**
+ * A row's progress changes while it plays, so a broadcast (or one kept
+ * through a reconnect reload and re-applied onto the reseed) replaces the
+ * listed row only when it is at least as new. Without a time to compare,
+ * the incoming row wins, as it would with no rule.
+ */
+function isAtLeastAsNew(current: Activity, incoming: Activity): boolean {
+    if (current.updated_at === null || incoming.updated_at === null) {
+        return true;
+    }
+
+    return Date.parse(incoming.updated_at) >= Date.parse(current.updated_at);
+}
+
+/**
  * The broadcast goes to every reader, so it cannot say whether this reader
  * may toggle the played state. Apply EmbyActivity::playedStateEditableBy():
  * admins, or the owner of the row's Emby link. The server re-checks.
@@ -118,6 +132,7 @@ const {
     initial: props.activities.data,
     cap: props.activities.meta.per_page,
     map: liveActivityRow,
+    replaces: isAtLeastAsNew,
     // A restored connection runs the "N new" refresh (hoisted, below).
     refresh: (done) => refresh(done),
 });
@@ -151,7 +166,14 @@ const visibleActivities = computed(() =>
 function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['activities'], onFinish: done });
+    // An unchanged answer keeps the old prop (Inertia preserves equal
+    // props), so the watcher never reseeds: reseed here too, which clears
+    // the "N new" and reconnect notices either way.
+    router.reload({
+        only: ['activities'],
+        onSuccess: () => reseed(props.activities.data),
+        onFinish: done,
+    });
 }
 
 const togglingPlayed = ref<number | null>(null);

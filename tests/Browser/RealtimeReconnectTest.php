@@ -359,3 +359,138 @@ test('a reconnect buffer does not leak into a later page reseed', function (): v
     // (No assertNoSmoke: the failed reload is a deliberate network error.)
     $webpage->assertDontSee('Example Leaked Show');
 });
+
+test('the activity log reconnect notice refreshes once and goes away', function (): void {
+    ActivityLog::factory()->create(['description' => 'Example activity.']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('activity-log', ['category' => 'activity'], absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-activity-reconnect]') !== null"));
+
+    $webpage->click('[data-activity-refresh]');
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-activity-reconnect]') === null"));
+    $webpage->wait(1);
+
+    expect(realtimeReconnectReloadsOf($webpage->script('window.__mmReloads'), 'logs'))->toBe(['logs']);
+    $webpage->assertMissing('[data-activity-reconnect]')
+        ->assertMissing('[data-activity-refresh]')
+        ->assertNoSmoke();
+});
+
+test('a row kept through two overlapping reconnect reloads survives the older response', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('dashboard', absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(realtimeReconnectHoldScript('recentActivity'));
+    // Counts the recentActivity reloads that completed (a cancelled or
+    // failed visit finishes too, but not as completed).
+    $webpage->script(<<<'JS'
+        (() => {
+            window.__mmActivityCompleted = 0;
+            document.addEventListener('inertia:finish', (event) => {
+                const visit = event.detail.visit;
+                if (visit.completed && visit.only.includes('recentActivity')) {
+                    window.__mmActivityCompleted += 1;
+                }
+            });
+        })()
+    JS);
+
+    // The first reconnect's reload is held: its response predates the row.
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldQueue.length === 1'));
+
+    $webpage->script(echoEmitScript('activity', 'ActivityLogCreated', [
+        'id' => 987655,
+        'action' => 'example.action',
+        'category' => 'activity',
+        'description' => 'Example row between reloads.',
+        'user_name' => null,
+        'service_id' => null,
+        'service_name' => null,
+        'service_type' => null,
+        'subject_type' => null,
+        'subject_id' => null,
+        'metadata' => null,
+        'created_at' => '2026-11-29T10:00:00.000000Z',
+    ]));
+    $webpage->script(confirmDialogWaitUntilScript("document.body.innerText.includes('Example row between reloads.')"));
+
+    // A second reconnect: its reload (not held) finishes first. The first is
+    // still pending, so the kept row must stay kept.
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmActivityCompleted >= 1'));
+    $webpage->wait(1);
+
+    $webpage->assertSee('Example row between reloads.');
+
+    // The older held response lands last: the reseed it brings re-applies
+    // the kept row.
+    $webpage->script('window.__mmReleaseHeld()');
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldFinished'));
+    $webpage->wait(1);
+
+    $webpage->assertSee('Example row between reloads.')
+        ->assertNoSmoke();
+});
+
+test('a late watch history broadcast does not roll a row back after a reconnect reseed', function (): void {
+    $activity = EmbyActivity::factory()->create([
+        'media_title' => 'Example Current Title',
+        'created_at' => now()->subHour(),
+        'updated_at' => now()->subMinute(),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('monitoring.watch-history', absolute: false))
+        ->assertNoSmoke()
+        ->assertSeeIn(sprintf('[data-watch-row="%d"]', $activity->id), 'Example Current Title');
+    $webpage->script(appHydratedScript());
+    // Notes whether the stale title is ever rendered, however briefly.
+    $webpage->script(<<<'JS'
+        (() => {
+            window.__mmSawStale = false;
+            new MutationObserver(() => {
+                if (document.body.innerText.includes('Example Stale Title')) {
+                    window.__mmSawStale = true;
+                }
+            }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        })()
+    JS);
+    $webpage->script(realtimeReconnectHoldScript('activities'));
+
+    $webpage->script(realtimeReconnectScript());
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldQueue.length === 1'));
+
+    // Delivered late: older than the row already listed (and than the one
+    // the held reload carries).
+    $webpage->script(echoEmitScript('emby.activity', 'EmbyPlaybackUpdated', [
+        'id' => $activity->id,
+        'emby_user_link_id' => $activity->emby_user_link_id,
+        'user_id' => $activity->embyUserLink->user_id,
+        'media_type' => $activity->media_type,
+        'media_title' => 'Example Stale Title',
+        'series_title' => $activity->series_title,
+        'action' => $activity->action,
+        'play_position' => $activity->play_position,
+        'duration_ticks' => $activity->duration_ticks,
+        'emby_username' => $activity->embyUserLink->emby_username,
+        'created_at' => $activity->created_at?->toISOString(),
+        'updated_at' => now()->subHours(2)->toISOString(),
+    ], 2));
+    $webpage->wait(0.5);
+
+    $webpage->script('window.__mmReleaseHeld()');
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmHeldFinished'));
+    $webpage->wait(1);
+
+    expect($webpage->script('window.__mmSawStale'))->toBeFalse();
+    $webpage->assertSeeIn(sprintf('[data-watch-row="%d"]', $activity->id), 'Example Current Title')
+        ->assertDontSee('Example Stale Title')
+        ->assertNoSmoke();
+});
