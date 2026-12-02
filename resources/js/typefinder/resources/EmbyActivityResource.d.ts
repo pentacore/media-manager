@@ -14,5 +14,6 @@ export type EmbyActivityResource = {
   duration_ticks: number | null;
   emby_username?: string | null;
   created_at: string | null;
+  updated_at: string | null;
   can_toggle_played: boolean;
 };

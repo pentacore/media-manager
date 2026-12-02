@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\ActionRequestStatus;
 use App\Models\ActionRequest;
 use App\Services\Actions\ActionRequestBrowserPayload;
 use App\Services\Actions\PendingActionCount;
@@ -45,7 +46,7 @@ class ActionRequestCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
      * `status_version` that count reflects (`PendingActionCount::snapshot()`),
      * so a count that lands late never overwrites a newer one.
      *
-     * @return array<string, mixed>
+     * @return array{id: int, type: string, origin: 'system'|'chat'|'agent'|'manual', title: string|null, description: string|null, details: list<array{label: string, value: string}>, description_verified: bool, agent_rationale: string|null, second_opinion: array{engine: 'llm'|'jev', mode: 'hold'|'reject', agrees: bool, failed: bool, confidence: float|int|null, reason: string|null, override_event: string|null}|array{skipped: true, override_event: string|null}|null, source_service: string, target_service: string, status: value-of<ActionRequestStatus>, requires_approval: bool, payload: array<string, mixed>, result: array{success: mixed, reason: mixed, rejection_reason: string|null}|null, approved_by: string|null, webhook_source: string|null, created_at: string|null, updated_at: string|null, status_version: int, pending_count: int, pending_version: int}
      */
     public function broadcastWith(): array
     {

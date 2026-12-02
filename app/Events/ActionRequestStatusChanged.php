@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\ActionRequestStatus;
 use App\Models\ActionRequest;
 use App\Services\Actions\ActionRequestBrowserPayload;
 use App\Services\Actions\PendingActionCount;
@@ -43,7 +44,7 @@ class ActionRequestStatusChanged implements ShouldBroadcast
      * `status_version` that count reflects (`PendingActionCount::snapshot()`),
      * so a count that lands late never overwrites a newer one.
      *
-     * @return array<string, mixed>
+     * @return array{id: int, status: value-of<ActionRequestStatus>, result: array{success: mixed, reason: mixed, rejection_reason: string|null}|null, updated_at: string|null, status_version: int, pending_count: int, pending_version: int}
      */
     public function broadcastWith(): array
     {

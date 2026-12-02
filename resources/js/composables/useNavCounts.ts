@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useCan } from '@/composables/useCan';
 import type { ChannelLease } from '@/composables/useWebSocket';
 import { useWebSocket } from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
 export type NavCounts = {
     pendingActions: Ref<number>;
@@ -15,22 +16,13 @@ export type NavCounts = {
     wantedMissing: Ref<number>;
 };
 
-type PlaybackPayload = {
-    id: number;
-    action: string;
-};
-
-type ActionRequestCountPayload = {
-    id: number;
-    /** Every pending request when the broadcast was sent. */
-    pending_count?: number;
-    /** The newest status version that count reflects (absent from an older broadcast). */
-    pending_version?: number;
-};
-
-type ReplacementAttemptPayload = {
-    attention_unacknowledged: number;
-};
+/**
+ * Both carry the server's pending count. A broadcast queued before the count
+ * was added to them can still land without it, so it is checked at runtime.
+ */
+type ActionRequestCountPayload =
+    | BroadcastEvents['ActionRequestCreated']
+    | BroadcastEvents['ActionRequestStatusChanged'];
 
 /** The counters a live event moves; applyNav() guards each one. */
 type LiveCounter =
@@ -347,7 +339,7 @@ export function useNavCounts(): NavCounts {
         channelLeases.push(
             acquirePrivateChannel('emby.activity').listen(
                 '.EmbyPlaybackUpdated',
-                (event: PlaybackPayload) => {
+                (event) => {
                     if (event.action === 'played') {
                         if (!recentSessionIds.has(event.id)) {
                             recentSessionIds.add(event.id);
@@ -415,21 +407,15 @@ export function useNavCounts(): NavCounts {
 
         channelLeases.push(
             acquirePrivateChannel('dashboard')
-                .listen(
-                    '.LibraryInterventionChanged',
-                    (event: { count: number }) => {
-                        libraryIntervention.value = event.count;
-                        markLive('libraryIntervention');
-                    },
-                )
-                .listen(
-                    '.SabnzbdDownloadCountsChanged',
-                    (event: { queued: number; completed: number }) => {
-                        sabnzbdQueued.value = event.queued;
-                        sabnzbdCompleted.value = event.completed;
-                        markLive('sabnzbd');
-                    },
-                ),
+                .listen('.LibraryInterventionChanged', (event) => {
+                    libraryIntervention.value = event.count;
+                    markLive('libraryIntervention');
+                })
+                .listen('.SabnzbdDownloadCountsChanged', (event) => {
+                    sabnzbdQueued.value = event.queued;
+                    sabnzbdCompleted.value = event.completed;
+                    markLive('sabnzbd');
+                }),
         );
 
         // Admin-only channel: subscribing as a member would 403 on auth and
@@ -438,7 +424,7 @@ export function useNavCounts(): NavCounts {
             channelLeases.push(
                 acquirePrivateChannel('admin.media-replacement').listen(
                     '.MediaReplacementAttemptChanged',
-                    (event: ReplacementAttemptPayload) => {
+                    (event) => {
                         replacementAttention.value =
                             event.attention_unacknowledged;
                         markLive('replacementAttention');

@@ -29,7 +29,7 @@ class ServiceConnectionDeleted implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int}
      */
     public function broadcastWith(): array
     {

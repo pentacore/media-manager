@@ -49,7 +49,7 @@ final readonly class ActionRequestBrowserPayload
      * ActionRequestCreated broadcast. Legacy rows (created before descriptions
      * existed) return nulls and let the page fall back to payload keys.
      *
-     * @return array{title: string|null, description: string|null, details: list<array{label: string, value: string}>, description_verified: bool, agent_rationale: string|null, second_opinion: array{engine: string, mode: string, agrees: bool, failed: bool, confidence: float|int|null, reason: string|null, override_event: string|null}|array{skipped: true, override_event: string|null}|null}
+     * @return array{title: string|null, description: string|null, details: list<array{label: string, value: string}>, description_verified: bool, agent_rationale: string|null, second_opinion: array{engine: 'llm'|'jev', mode: 'hold'|'reject', agrees: bool, failed: bool, confidence: float|int|null, reason: string|null, override_event: string|null}|array{skipped: true, override_event: string|null}|null}
      */
     public function description(ActionRequest $actionRequest): array
     {
@@ -76,7 +76,7 @@ final readonly class ActionRequestBrowserPayload
      * bounded like the rationale; `{skipped: true, override_event}` when the
      * event's Off skipped the check. Null when no second opinion ran.
      *
-     * @return array{engine: string, mode: string, agrees: bool, failed: bool, confidence: float|int|null, reason: string|null, override_event: string|null}|array{skipped: true, override_event: string|null}|null
+     * @return array{engine: 'llm'|'jev', mode: 'hold'|'reject', agrees: bool, failed: bool, confidence: float|int|null, reason: string|null, override_event: string|null}|array{skipped: true, override_event: string|null}|null
      */
     private function secondOpinion(ActionRequest $actionRequest): ?array
     {

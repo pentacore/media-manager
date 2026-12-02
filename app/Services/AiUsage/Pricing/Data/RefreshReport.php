@@ -32,7 +32,7 @@ final readonly class RefreshReport
 
     /**
      * @param  int|null  $runId  The persisted audit row id, or null when the run row could not be created.
-     * @param  string  $finalResult  One of the RESULT_* constants.
+     * @param  self::RESULT_*  $finalResult
      * @param  string|null  $modelsDevStatus  `ok`, `skipped`, `disabled`, or a transport failure category.
      * @param  list<string>  $fallbackProviders  Canonical providers handed to the verifier agent.
      * @param  string  $mode  One of the coordinator MODE_* constants (apply, dry-run, verify).
@@ -62,7 +62,7 @@ final readonly class RefreshReport
     /**
      * Flat, snake-cased payload for the price refresh broadcast event.
      *
-     * @return array<string, mixed>
+     * @return array{run_id: int|null, mode: string, final_result: 'succeeded'|'partial'|'failed', models_dev_status: string|null, source_statuses: array<string, string>, providers_requested: int, providers_succeeded: int, providers_failed: int, models_created: int, models_updated: int, models_unchanged: int, models_locked: int, models_rejected: int, models_tiered: int, fallback_providers: list<string>, error_message: string|null}
      */
     public function toBroadcastArray(): array
     {

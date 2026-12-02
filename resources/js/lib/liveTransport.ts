@@ -43,7 +43,7 @@ export const liveTransport: LiveTransport = {
 
         try {
             lease = acquirePrivateChannel(channel.name);
-            lease.listen(name, handler);
+            lease.listenToAny(name, handler);
 
             // The lease stops only this handler while another consumer still
             // holds the channel, and leaves the channel on the last release.

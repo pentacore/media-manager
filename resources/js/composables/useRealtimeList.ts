@@ -1,27 +1,52 @@
 import { nextTick, onUnmounted, ref } from 'vue';
 import type { Ref } from 'vue';
 import { useWebSocket } from '@/composables/useWebSocket';
-import type { ChannelLease } from '@/composables/useWebSocket';
+import type {
+    BroadcastEventName,
+    ChannelLease,
+} from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
-export interface UseRealtimeListOptions<T, TPayload = T> {
+/**
+ * Turns a broadcast payload into a list row. Optional only when the payload
+ * already is a row; otherwise a payload that drifts from the row type would
+ * be listed as is.
+ */
+type RowMapping<T, TPayload> = [TPayload] extends [T]
+    ? {
+          /**
+           * Turns a broadcast payload into a list row. Needed when the
+           * page's row carries a per-reader field (a permission) that a
+           * broadcast shared by every reader cannot: derive it here, from
+           * what the payload does say.
+           */
+          map?: (payload: TPayload) => T;
+      }
+    : { map: (payload: TPayload) => T };
+
+export type UseRealtimeListOptions<
+    T,
+    E extends BroadcastEventName,
+> = RealtimeListOptions<T, E> & RowMapping<T, BroadcastEvents[E]>;
+
+interface RealtimeListOptions<T, E extends BroadcastEventName> {
     /** One private channel, or several that feed the same list. */
     channel: string | readonly string[];
-    event: string;
+    /** The event's `broadcastAs()` name, without the leading `.`. */
+    event: E;
     keyField: keyof T;
     initial?: T[];
     cap?: number;
     prepend?: boolean;
     /**
-     * Turns a broadcast payload into a list row. Needed when the page's row
-     * carries a per-reader field (a permission) that a broadcast shared by
-     * every reader cannot: derive it here, from what the payload does say.
-     */
-    map?: (payload: TPayload) => T;
-    /**
      * Whether an event for a row already listed replaces it (default:
-     * always). A list whose rows carry an order passes its rule here, so a
-     * broadcast delivered late cannot roll a newer row back. A row not yet
-     * listed is always added.
+     * always). A list whose rows change after they are first listed (a
+     * playback's progress) must pass its rule here, so a broadcast delivered
+     * late cannot roll a newer row back. That includes the reconnect buffer:
+     * the reseed re-applies the rows kept during a reconnect reload through
+     * this rule, and without one a kept row would overwrite the newer row
+     * the reload brought. Lists whose rows never change (log entries) need
+     * none. A row not yet listed is always added.
      */
     replaces?: (current: T, incoming: T) => boolean;
     /**
@@ -29,7 +54,7 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
      * (default: always). A list paused on a view that no event can ever join
      * (a batch's own rows) returns false, so no "N new" notice is raised.
      */
-    countsAsStale?: (payload: TPayload) => boolean;
+    countsAsStale?: (payload: BroadcastEvents[E]) => boolean;
     /**
      * Re-reads the list's rows from the server (the page's own refresh, whose
      * prop watcher reseeds the list). Given, it runs once when a dropped
@@ -42,10 +67,21 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
      * flight are kept and re-applied onto the reseed, since the response
      * predates them; `done` ends that window (also for a failed reload,
      * which brings no reseed); with two reloads pending it ends when the last
-     * finishes. A refresh must call `done`, or the window never closes.
+     * finishes. A refresh should always call `done`; one that never does
+     * (a reload Inertia drops without an `onFinish`) is closed after
+     * {@link RECONNECT_RELOAD_TIMEOUT_MS}, so the buffer cannot grow without
+     * end or leak into a later reseed. A list whose rows change must also
+     * pass `replaces`, since the reseed re-applies the buffer through it.
      */
     refresh?: (done: () => void) => void;
 }
+
+/**
+ * How long a reconnect reload may stay open before its window is closed as
+ * if `done` had been called. A healthy reload finishes in well under a
+ * second; this only catches a refresh that never calls `done`.
+ */
+export const RECONNECT_RELOAD_TIMEOUT_MS = 30_000;
 
 export interface UseRealtimeList<T> {
     items: Ref<T[]>;
@@ -73,7 +109,10 @@ export interface UseRealtimeList<T> {
  * events bump `staleCount` instead — the page is expected to render a
  * "N new entries" affordance that calls back into a refresh.
  */
-export function useRealtimeList<T, TPayload = T>({
+export function useRealtimeList<T, E extends BroadcastEventName>(
+    options: UseRealtimeListOptions<T, E>,
+): UseRealtimeList<T>;
+export function useRealtimeList<T, E extends BroadcastEventName>({
     channel,
     event,
     keyField,
@@ -84,7 +123,9 @@ export function useRealtimeList<T, TPayload = T>({
     replaces,
     countsAsStale,
     refresh,
-}: UseRealtimeListOptions<T, TPayload>): UseRealtimeList<T> {
+}: RealtimeListOptions<T, E> & {
+    map?: (payload: BroadcastEvents[E]) => T;
+}): UseRealtimeList<T> {
     const { acquirePrivateChannel, onReconnect } = useWebSocket();
     const channels: string[] =
         typeof channel === 'string' ? [channel] : [...channel];
@@ -101,6 +142,8 @@ export function useRealtimeList<T, TPayload = T>({
     let buffered: T[] = [];
     // Bumped by unsubscribe(): a `done` from before it must not count.
     let generation = 0;
+    // The safety timers of the reloads still pending, cleared by endReload().
+    const reloadTimers = new Set<ReturnType<typeof setTimeout>>();
 
     function upsert(row: T): void {
         const key = row[keyField];
@@ -133,7 +176,7 @@ export function useRealtimeList<T, TPayload = T>({
         }
     }
 
-    function receive(payload: TPayload): void {
+    function receive(payload: BroadcastEvents[E]): void {
         if (isPaused.value) {
             if (countsAsStale === undefined || countsAsStale(payload)) {
                 staleCount.value += 1;
@@ -142,6 +185,7 @@ export function useRealtimeList<T, TPayload = T>({
             return;
         }
 
+        // RowMapping makes `map` required unless the payload is a row.
         const row = map ? map(payload) : (payload as unknown as T);
 
         upsert(row);
@@ -155,6 +199,8 @@ export function useRealtimeList<T, TPayload = T>({
     }
 
     function endReload(): void {
+        reloadTimers.forEach((timer) => clearTimeout(timer));
+        reloadTimers.clear();
         pendingReloads = 0;
         buffered = [];
         generation += 1;
@@ -172,12 +218,16 @@ export function useRealtimeList<T, TPayload = T>({
         const startedIn = generation;
         let finished = false;
 
-        refresh(() => {
+        // `done` and the safety timer share this path; whichever comes first
+        // closes this reload's share of the window, the other is a no-op.
+        function finish(): void {
             if (finished) {
                 return;
             }
 
             finished = true;
+            clearTimeout(timer);
+            reloadTimers.delete(timer);
 
             // The prop watcher that reseeds flushes after the visit's
             // success; wait for it so a successful reload applies the buffer.
@@ -192,7 +242,12 @@ export function useRealtimeList<T, TPayload = T>({
                     buffered = [];
                 }
             });
-        });
+        }
+
+        const timer = setTimeout(finish, RECONNECT_RELOAD_TIMEOUT_MS);
+        reloadTimers.add(timer);
+
+        refresh(finish);
     }
 
     function catchUp(): void {
