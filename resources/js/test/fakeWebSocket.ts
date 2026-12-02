@@ -5,6 +5,9 @@ type Listener = { event: string; callback: (payload: never) => void };
 const channels = new Map<string, Listener[]>();
 const reconnectCallbacks = new Set<() => void>();
 const connectionCallbacks = new Set<(connected: boolean) => void>();
+// Unknown (null) until setConnected(): like production, where a subscriber is
+// called back at once only when a connection already exists.
+let connected: boolean | null = null;
 
 function acquirePrivateChannel(name: string): ChannelLease {
     const own: Listener[] = [];
@@ -51,6 +54,10 @@ function onConnectionChange(
 ): () => void {
     connectionCallbacks.add(callback);
 
+    if (connected !== null) {
+        callback(connected);
+    }
+
     return () => {
         connectionCallbacks.delete(callback);
     };
@@ -60,7 +67,11 @@ function currentSocketId(): string | null {
     return null;
 }
 
-/** In-memory stand-in for `@/composables/useWebSocket`, with test controls. */
+/**
+ * In-memory stand-in for `@/composables/useWebSocket`, with test controls.
+ * `onConnectionChange` calls back right away once `setConnected` has been
+ * called (as production does when a connection exists), and not before.
+ */
 export const fakeWebSocket = {
     acquirePrivateChannel,
     onReconnect,
@@ -81,9 +92,11 @@ export const fakeWebSocket = {
         }
     },
     /** Runs the `onConnectionChange` callbacks. */
-    setConnected(connected: boolean): void {
+    setConnected(next: boolean): void {
+        connected = next;
+
         for (const callback of connectionCallbacks) {
-            callback(connected);
+            callback(next);
         }
     },
     listenerCount(channel: string): number {
@@ -93,6 +106,7 @@ export const fakeWebSocket = {
         channels.clear();
         reconnectCallbacks.clear();
         connectionCallbacks.clear();
+        connected = null;
     },
 };
 

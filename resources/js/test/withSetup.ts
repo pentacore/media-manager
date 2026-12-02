@@ -1,5 +1,10 @@
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach } from 'vite-plus/test';
 import { defineComponent } from 'vue';
+
+// Hosts mounted by a test are unmounted after it, so their lifecycle hooks
+// (and the fake's listeners) never leak into the next test.
+enableAutoUnmount(afterEach);
 
 /**
  * Runs a composable inside a mounted component's `setup()`, so lifecycle

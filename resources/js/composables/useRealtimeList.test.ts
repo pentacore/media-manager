@@ -77,7 +77,7 @@ describe('useRealtimeList', () => {
                 3, 2,
             ]);
 
-            fakeWebSocket.reset();
+            prepended.unmount();
 
             const appended = mountList({ cap: 2, prepend: false });
 
@@ -173,6 +173,7 @@ describe('useRealtimeList', () => {
         it('does not listen for reconnects without a refresh', () => {
             const { result } = mountList();
 
+            result.pause();
             fakeWebSocket.reconnect();
 
             expect(result.staleCount.value).toBe(0);
@@ -218,6 +219,40 @@ describe('useRealtimeList', () => {
             result.reseed([{ id: 1, v: 'older' }]);
 
             expect(result.items.value).toEqual([{ id: 1, v: 'older' }]);
+        });
+
+        it('reseed() clears missedReconnect', () => {
+            const { result } = mountList({ refresh: vi.fn() });
+
+            result.pause();
+            fakeWebSocket.reconnect();
+
+            expect(result.missedReconnect.value).toBe(true);
+
+            result.reseed([]);
+
+            expect(result.missedReconnect.value).toBe(false);
+        });
+
+        it('ignores a done from before unsubscribe()', async () => {
+            const dones: Array<() => void> = [];
+            const { result } = mountList({
+                refresh: (finish) => {
+                    dones.push(finish);
+                },
+            });
+
+            fakeWebSocket.reconnect();
+            result.unsubscribe();
+            result.subscribe();
+            fakeWebSocket.reconnect();
+            push({ id: 9, v: 'live' });
+
+            dones[0]();
+            await nextTick();
+            result.reseed([]);
+
+            expect(result.items.value).toEqual([{ id: 9, v: 'live' }]);
         });
 
         it('keeps the buffer until the last of two overlapping reloads is done', async () => {
