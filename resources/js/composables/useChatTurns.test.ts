@@ -85,6 +85,29 @@ describe('inferChoices', () => {
         });
     });
 
+    it('gives the pick to the first card when several match the answer', () => {
+        const turns = mountTurns();
+        const first = choices('c1', ['Yes', 'No']);
+        const second = choices('c2', ['Yes', 'Maybe']);
+
+        turns.messages.value = [assistant([first, second]), user('Yes')];
+        turns.inferChoices();
+
+        expect(turns.messages.value[0].chosen).toEqual({ [first.id]: ['Yes'] });
+    });
+
+    it('leaves chosen empty when answered_card names a card not on the message', () => {
+        const turns = mountTurns();
+
+        turns.messages.value = [
+            assistant([choices('c1', ['Yes', 'No'])]),
+            user('Yes', { answered_card: 'missing' }),
+        ];
+        turns.inferChoices();
+
+        expect(turns.messages.value[0].chosen).toEqual({});
+    });
+
     it('reads a tool_request answer as load or decline', () => {
         const turns = mountTurns();
 
