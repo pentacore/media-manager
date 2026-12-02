@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\HealthStatus;
+use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -17,6 +19,9 @@ class ServiceHealthChanged implements ShouldBroadcast
     use InteractsWithSockets;
     use SerializesModels;
 
+    /**
+     * @param  value-of<HealthStatus>  $status
+     */
     public function __construct(
         public ServiceConnection $serviceConnection,
         public string $status,
@@ -33,7 +38,7 @@ class ServiceHealthChanged implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int, name: string, type: value-of<ServiceType>, is_active: bool, status: value-of<HealthStatus>, message: string|null, last_seen_at: string|null}
      */
     public function broadcastWith(): array
     {

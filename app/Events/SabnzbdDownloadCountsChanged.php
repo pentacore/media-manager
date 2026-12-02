@@ -32,7 +32,7 @@ class SabnzbdDownloadCountsChanged implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, int>
+     * @return array{queued: int, completed: int}
      */
     public function broadcastWith(): array
     {

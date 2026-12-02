@@ -1,37 +1,14 @@
 import { onUnmounted, reactive } from 'vue';
 import { useWebSocket } from '@/composables/useWebSocket';
 import type { ChannelLease } from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
-export interface ServiceStatus {
-    id: number;
-    name: string;
-    type: string;
-    is_active: boolean;
-    status: string;
-    message: string | null;
-    last_seen_at: string | null;
-}
+export type ServiceStatus = BroadcastEvents['ServiceHealthChanged'];
 
-export interface ServiceVersionInfo {
-    id: number;
-    version: string | null;
-    latest_version: string | null;
-    update_available: boolean;
-}
+export type ServiceVersionInfo = BroadcastEvents['ServiceLatestVersionFetched'];
 
-export interface ServiceLifecycleSnapshot {
-    id: number;
-    type: string;
-    name: string;
-    url: string;
-    is_active: boolean;
-    health_status: string;
-    health_message: string | null;
-    version: string | null;
-    latest_version: string | null;
-    update_available: boolean;
-    last_seen_at: string | null;
-}
+export type ServiceLifecycleSnapshot =
+    BroadcastEvents['ServiceConnectionUpserted'];
 
 export interface UseServiceHealth {
     services: Record<number, ServiceStatus>;
@@ -59,23 +36,17 @@ export function useServiceHealth(): UseServiceHealth {
         }
 
         lease = acquirePrivateChannel('services')
-            .listen('.ServiceHealthChanged', (event: ServiceStatus) => {
+            .listen('.ServiceHealthChanged', (event) => {
                 services[event.id] = event;
             })
-            .listen(
-                '.ServiceLatestVersionFetched',
-                (event: ServiceVersionInfo) => {
-                    versions[event.id] = event;
-                },
-            )
-            .listen(
-                '.ServiceConnectionUpserted',
-                (event: ServiceLifecycleSnapshot) => {
-                    lifecycle[event.id] = event;
-                    deletedIds.delete(event.id);
-                },
-            )
-            .listen('.ServiceConnectionDeleted', (event: { id: number }) => {
+            .listen('.ServiceLatestVersionFetched', (event) => {
+                versions[event.id] = event;
+            })
+            .listen('.ServiceConnectionUpserted', (event) => {
+                lifecycle[event.id] = event;
+                deletedIds.delete(event.id);
+            })
+            .listen('.ServiceConnectionDeleted', (event) => {
                 deletedIds.add(event.id);
                 delete services[event.id];
                 delete versions[event.id];

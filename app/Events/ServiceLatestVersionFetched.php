@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -30,7 +31,7 @@ class ServiceLatestVersionFetched implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int, name: string, type: value-of<ServiceType>, version: string|null, latest_version: string|null, update_available: bool}
      */
     public function broadcastWith(): array
     {

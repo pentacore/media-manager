@@ -5,32 +5,11 @@ import { toast } from 'vue-sonner';
 import AiModelPriceController from '@/actions/App/Http/Controllers/Admin/AiModelPriceController';
 import { useWebSocket } from '@/composables/useWebSocket';
 import type { ChannelLease } from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
 const PRICE_REFRESH_CHANNEL = 'admin.ai-prices';
 
-interface PriceRefreshPayload {
-    state: 'queued' | 'running' | 'succeeded' | 'failed';
-    triggered_by: { id: number; name: string } | null;
-    summary: string | null;
-    error: string | null;
-    added: number | null;
-    total: number | null;
-    occurred_at: string;
-    run_id: number | null;
-    final_result: 'succeeded' | 'partial' | 'failed' | null;
-    models_dev_status: string | null;
-    providers_requested: number | null;
-    providers_succeeded: number | null;
-    providers_failed: number | null;
-    models_created: number | null;
-    models_updated: number | null;
-    models_unchanged: number | null;
-    models_locked: number | null;
-    models_rejected: number | null;
-    models_tiered: number | null;
-    fallback_providers: string[] | null;
-    error_message: string | null;
-}
+type PriceRefreshPayload = BroadcastEvents['AiPriceRefreshStateChanged'];
 
 export type UseAiPriceRefreshReturn = {
     refreshing: Ref<boolean>;
@@ -156,7 +135,7 @@ export function useAiPriceRefresh(
 
         refreshLease = acquirePrivateChannel(PRICE_REFRESH_CHANNEL).listen(
             '.AiPriceRefreshStateChanged',
-            (event: PriceRefreshPayload) => handleRefreshState(event),
+            handleRefreshState,
         );
 
         // A refresh may have finished (or started) while the connection was

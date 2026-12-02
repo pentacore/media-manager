@@ -36,7 +36,7 @@ class SabnzbdDownloadFinished implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{service_connection_id: int, name: string, status: string, fail_message: string|null, nzo_id: string|null}
      */
     public function broadcastWith(): array
     {

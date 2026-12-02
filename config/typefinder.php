@@ -18,4 +18,10 @@ return [
         'enabled' => true,
         'paths' => [app_path('Http/Controllers')],
     ],
+    // Echo payload types (broadcasting.d.ts) from each ShouldBroadcast
+    // event's broadcastWith() PHPDoc @return array{…} shape.
+    'broadcasting' => [
+        'enabled' => true,
+        'paths' => [app_path('Events')],
+    ],
 ];

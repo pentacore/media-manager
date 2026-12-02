@@ -144,7 +144,7 @@ const {
     items: liveActivity,
     reseed: reseedActivity,
     subscribe: subscribeActivity,
-} = useRealtimeList<ActivityItem>({
+} = useRealtimeList<ActivityItem, 'ActivityLogCreated'>({
     channel: activityChannels(),
     event: 'ActivityLogCreated',
     keyField: 'id',

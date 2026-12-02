@@ -3,17 +3,9 @@ import { ref, onUnmounted } from 'vue';
 import type { Ref } from 'vue';
 import { useWebSocket } from '@/composables/useWebSocket';
 import type { ChannelLease } from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
-export interface DashboardStats {
-    activeServices: number;
-    totalServices: number;
-    healthyServices: number;
-    recentWebhooks: number;
-    pendingActions: number;
-    recentActions: number;
-    failedActions: number;
-    updatedAt: string;
-}
+export type DashboardStats = BroadcastEvents['DashboardStatsUpdated'];
 
 export interface UseDashboardStats {
     stats: Ref<DashboardStats | null>;
@@ -40,7 +32,7 @@ export function useDashboardStats(): UseDashboardStats {
 
         lease = acquirePrivateChannel('dashboard').listen(
             '.DashboardStatsUpdated',
-            (event: DashboardStats) => {
+            (event) => {
                 stats.value = event;
             },
         );
