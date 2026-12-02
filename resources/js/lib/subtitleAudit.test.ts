@@ -20,9 +20,11 @@ describe('subtitleAuditPickUrl', () => {
             episode_number: 5,
         });
 
-        expect(url).toContain('/7');
-        expect(url).toContain('replace_season=2');
-        expect(url).toContain('replace_episode=5');
+        const parsed = new URL(url, 'http://x');
+
+        expect(parsed.pathname).toBe('/media/series/7');
+        expect(parsed.searchParams.get('replace_season')).toBe('2');
+        expect(parsed.searchParams.get('replace_episode')).toBe('5');
     });
 });
 

@@ -110,7 +110,7 @@ export const fakeWebSocket = {
     },
 };
 
-/** For `vi.mock('@/composables/useWebSocket', () => fakeWebSocketModule())`. */
+/** For `vi.mock('@/composables/useWebSocket', async () => (await import('@/test/fakeWebSocket')).fakeWebSocketModule())`. */
 export function fakeWebSocketModule() {
     return {
         useWebSocket: () => ({
