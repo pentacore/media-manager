@@ -15,8 +15,6 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Brainstorms
 
-- **Frontend unit tests** (brainstorm): Vitest, `@vue/test-utils` and jsdom. For
-  example, the `inferChoices` unit cases are covered only by browser tests today.
 - **AI runs and an MCP server** (brainstorm): the draft design covers AI runs, an
   MCP foundation and AI management tools.
 - **AI features** (brainstorm):
@@ -42,6 +40,11 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
       `router.replace` that starts between a server response's `beforeUpdate`
       and its commit drops that response. `useResponseSettled` works around it.
+- **Frontend unit test minors**, from the review of the frontend unit tests pull
+  request.
+    - The `liveTransport.test.ts` `console.warn` assertions count calls but don't
+      check the message.
+    - `useChatStream`'s `!response.body` guard on an ok response has no test.
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is

@@ -20,6 +20,10 @@ const typefinderOptions = skipTypeGeneration
       ? { buildCommand: 'php artisan typefinder:generate --json --strict' }
       : {};
 
+// Vitest sets VITEST. Unit tests need no Wayfinder run (they read the routes already on disk),
+// so its plugin stays out; the Typefinder plugin skips itself under Vitest since 8.7.0.
+const underVitest = Boolean(process.env.VITEST);
+
 const confirmMessage =
     'Ask with confirm() from useConfirm() (@/composables/useConfirm), not the browser dialog.';
 
@@ -62,12 +66,16 @@ export default defineConfig(({ command }) => ({
                 },
             },
         }),
-        wayfinder({
-            formVariants: true,
-            // No skip flag in the wayfinder plugin — point its command at the shell no-op when
-            // types are already on disk. Args still get appended; `:` ignores them.
-            ...(skipTypeGeneration ? { command: ':' } : {}),
-        }),
+        ...(underVitest
+            ? []
+            : [
+                  wayfinder({
+                      formVariants: true,
+                      // No skip flag in the wayfinder plugin — point its command at the shell no-op when
+                      // types are already on disk. Args still get appended; `:` ignores them.
+                      ...(skipTypeGeneration ? { command: ':' } : {}),
+                  }),
+              ]),
         typefinder(typefinderOptions),
     ]),
     // Vite externalises every runtime dependency from the SSR build by default, leaving bare
@@ -78,6 +86,12 @@ export default defineConfig(({ command }) => ({
     // inline CommonJS packages (vue's index.js) into Vite's ES module runner, which fails with
     // "module is not defined".
     ssr: command === 'build' ? { noExternal: true } : {},
+    test: {
+        environment: 'jsdom',
+        include: ['resources/js/**/*.test.ts'],
+        restoreMocks: true,
+        unstubGlobals: true,
+    },
     server: {
         watch: {
             ignored: ['**/.claude/**', '**/.worktrees/**', '**/vendor/**'],
