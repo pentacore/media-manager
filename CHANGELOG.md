@@ -1,3 +1,9 @@
+## [1.66.2](https://github.com/pentacore/media-manager/compare/v1.66.1...v1.66.2) (2026-12-02)
+
+### Bug Fixes
+
+* **benchmarks:** keep the metric and "Show all cases" when the compare page revisits ([a23b243](https://github.com/pentacore/media-manager/commit/a23b243d45750a3fe14ac5fb12ed7205f8c28250))
+
 ## [1.66.1](https://github.com/pentacore/media-manager/compare/v1.66.0...v1.66.1) (2026-12-02)
 
 ### Bug Fixes

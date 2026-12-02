@@ -430,6 +430,14 @@ describe('useChatStream', () => {
         });
     });
 
+    it('throws on an ok response without a body', async () => {
+        stubFetch(new Response(null, { status: 200 }));
+
+        await expect(streamChat(baseOptions())).rejects.toThrow(
+            'Request failed (200)',
+        );
+    });
+
     it('rethrows a network failure other than an abort', async () => {
         stubFetch(new TypeError('Failed to fetch'));
 

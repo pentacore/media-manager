@@ -12,6 +12,7 @@
         "check:fix": "vp check --fix",
         "types:check": "vue-tsc --noEmit",
         "test:js": "SKIP_TYPE_GENERATION=1 LARAVEL_BYPASS_ENV_CHECK=1 vp test run",
+        "test:js:coverage": "SKIP_TYPE_GENERATION=1 LARAVEL_BYPASS_ENV_CHECK=1 vp test run --coverage",
         "test:js:watch": "SKIP_TYPE_GENERATION=1 LARAVEL_BYPASS_ENV_CHECK=1 vp test watch"
     },
     "devDependencies": {
@@ -24,6 +25,7 @@
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^26.6.6",
         "@vitejs/plugin-vue": "^6.0.11",
+        "@vitest/coverage-v8": "5.1.0",
         "@vue/test-utils": "^2.6.0",
         "chokidar": "^6.0.0",
         "concurrently": "^10.0.7",
