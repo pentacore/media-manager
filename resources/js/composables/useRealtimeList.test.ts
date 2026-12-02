@@ -1,29 +1,47 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { nextTick } from 'vue';
-import { useRealtimeList } from '@/composables/useRealtimeList';
+import {
+    RECONNECT_RELOAD_TIMEOUT_MS,
+    useRealtimeList,
+} from '@/composables/useRealtimeList';
 import type { UseRealtimeListOptions } from '@/composables/useRealtimeList';
 import { fakeWebSocket } from '@/test/fakeWebSocket';
 import { withSetup } from '@/test/withSetup';
+import type { BroadcastEvents } from '@/typefinder';
 
 vi.mock('@/composables/useWebSocket', async () =>
     (await import('@/test/fakeWebSocket')).fakeWebSocketModule(),
 );
 
-type Row = { id: number; v: string };
+type Row = BroadcastEvents['ServiceHealthChanged'];
 
 const CH = 'rows';
-const EV = '.row.changed';
+const EVENT = 'ServiceHealthChanged';
+const EV = `.${EVENT}`;
 
-function mountList<TPayload = Row>(
-    options: Partial<UseRealtimeListOptions<Row, TPayload>> = {},
+/** A row; `message` is the field the tests vary. */
+function row(id: number, message: string): Row {
+    return {
+        id,
+        name: 'svc',
+        type: 'radarr',
+        is_active: true,
+        status: 'healthy',
+        message,
+        last_seen_at: null,
+    } as Row;
+}
+
+function mountList(
+    options: Partial<UseRealtimeListOptions<Row, typeof EVENT>> = {},
 ) {
     const mounted = withSetup(() =>
-        useRealtimeList<Row, TPayload>({
+        useRealtimeList<Row, typeof EVENT>({
             channel: CH,
-            event: 'row.changed',
+            event: EVENT,
             keyField: 'id',
             ...options,
-        }),
+        } as UseRealtimeListOptions<Row, typeof EVENT>),
     );
 
     mounted.result.subscribe();
@@ -31,8 +49,8 @@ function mountList<TPayload = Row>(
     return mounted;
 }
 
-function push(row: Row, channel = CH): void {
-    fakeWebSocket.emit(channel, EV, row);
+function push(payload: Row, channel = CH): void {
+    fakeWebSocket.emit(channel, EV, payload);
 }
 
 describe('useRealtimeList', () => {
@@ -43,25 +61,22 @@ describe('useRealtimeList', () => {
     describe('upserting', () => {
         it('prepends a new key by default and replaces an existing one in place', () => {
             const { result } = mountList({
-                initial: [{ id: 1, v: 'a' }],
+                initial: [row(1, 'a')],
             });
 
-            push({ id: 2, v: 'b' });
-            push({ id: 1, v: 'a2' });
+            push(row(2, 'b'));
+            push(row(1, 'a2'));
 
-            expect(result.items.value).toEqual([
-                { id: 2, v: 'b' },
-                { id: 1, v: 'a2' },
-            ]);
+            expect(result.items.value).toEqual([row(2, 'b'), row(1, 'a2')]);
         });
 
         it('appends a new key with prepend: false', () => {
             const { result } = mountList({
-                initial: [{ id: 1, v: 'a' }],
+                initial: [row(1, 'a')],
                 prepend: false,
             });
 
-            push({ id: 2, v: 'b' });
+            push(row(2, 'b'));
 
             expect(result.items.value.map((r) => r.id)).toEqual([1, 2]);
         });
@@ -69,9 +84,9 @@ describe('useRealtimeList', () => {
         it('respects cap, dropping the oldest end', () => {
             const prepended = mountList({ cap: 2 });
 
-            push({ id: 1, v: '' });
-            push({ id: 2, v: '' });
-            push({ id: 3, v: '' });
+            push(row(1, ''));
+            push(row(2, ''));
+            push(row(3, ''));
 
             expect(prepended.result.items.value.map((r) => r.id)).toEqual([
                 3, 2,
@@ -81,9 +96,9 @@ describe('useRealtimeList', () => {
 
             const appended = mountList({ cap: 2, prepend: false });
 
-            push({ id: 1, v: '' });
-            push({ id: 2, v: '' });
-            push({ id: 3, v: '' });
+            push(row(1, ''));
+            push(row(2, ''));
+            push(row(3, ''));
 
             expect(appended.result.items.value.map((r) => r.id)).toEqual([
                 2, 3,
@@ -93,38 +108,44 @@ describe('useRealtimeList', () => {
         it('dedupes a row arriving on two channels', () => {
             const { result } = mountList({ channel: ['a', 'b'] });
 
-            push({ id: 1, v: 'x' }, 'a');
-            push({ id: 1, v: 'x' }, 'b');
+            push(row(1, 'x'), 'a');
+            push(row(1, 'x'), 'b');
 
             expect(result.items.value).toHaveLength(1);
         });
 
         it('applies map to the payload', () => {
-            const { result } = mountList<{ id: number; name: string }>({
-                map: (payload) => ({ id: payload.id, v: `${payload.name}!` }),
-            });
+            const { result } = withSetup(() =>
+                useRealtimeList<Row, 'ServiceConnectionDeleted'>({
+                    channel: CH,
+                    event: 'ServiceConnectionDeleted',
+                    keyField: 'id',
+                    map: (payload) => row(payload.id, 'deleted'),
+                }),
+            );
 
-            fakeWebSocket.emit(CH, EV, { id: 1, name: 'x' });
+            result.subscribe();
+            fakeWebSocket.emit(CH, '.ServiceConnectionDeleted', { id: 1 });
 
-            expect(result.items.value).toEqual([{ id: 1, v: 'x!' }]);
+            expect(result.items.value).toEqual([row(1, 'deleted')]);
         });
 
         it('lets replaces veto an older row but always adds an unlisted one', () => {
             const { result } = mountList({
-                initial: [{ id: 1, v: '5' }],
+                initial: [row(1, '5')],
                 replaces: (current, incoming) =>
-                    Number(incoming.v) > Number(current.v),
+                    Number(incoming.message) > Number(current.message),
             });
 
-            push({ id: 1, v: '3' });
+            push(row(1, '3'));
 
-            expect(result.items.value).toEqual([{ id: 1, v: '5' }]);
+            expect(result.items.value).toEqual([row(1, '5')]);
 
-            push({ id: 1, v: '7' });
+            push(row(1, '7'));
 
-            expect(result.items.value).toEqual([{ id: 1, v: '7' }]);
+            expect(result.items.value).toEqual([row(1, '7')]);
 
-            push({ id: 2, v: '0' });
+            push(row(2, '0'));
 
             expect(result.items.value.map((r) => r.id)).toEqual([2, 1]);
         });
@@ -135,8 +156,8 @@ describe('useRealtimeList', () => {
             const { result } = mountList();
 
             result.pause();
-            push({ id: 1, v: '' });
-            push({ id: 2, v: '' });
+            push(row(1, ''));
+            push(row(2, ''));
 
             expect(result.items.value).toEqual([]);
             expect(result.staleCount.value).toBe(2);
@@ -153,8 +174,8 @@ describe('useRealtimeList', () => {
             });
 
             result.pause();
-            push({ id: 1, v: '' });
-            push({ id: 2, v: '' });
+            push(row(1, ''));
+            push(row(2, ''));
 
             expect(result.staleCount.value).toBe(1);
         });
@@ -206,19 +227,55 @@ describe('useRealtimeList', () => {
             });
 
             fakeWebSocket.reconnect();
-            push({ id: 9, v: 'live' });
-            result.reseed([{ id: 1, v: 'older' }]);
+            push(row(9, 'live'));
+            result.reseed([row(1, 'older')]);
 
             expect(result.items.value).toEqual([
-                { id: 9, v: 'live' },
-                { id: 1, v: 'older' },
+                row(9, 'live'),
+                row(1, 'older'),
             ]);
 
             done();
             await nextTick();
-            result.reseed([{ id: 1, v: 'older' }]);
+            result.reseed([row(1, 'older')]);
 
-            expect(result.items.value).toEqual([{ id: 1, v: 'older' }]);
+            expect(result.items.value).toEqual([row(1, 'older')]);
+        });
+
+        it('closes the reload window after RECONNECT_RELOAD_TIMEOUT_MS when refresh never calls done', async () => {
+            vi.useFakeTimers();
+
+            try {
+                const { result } = mountList({ refresh: () => {} });
+
+                fakeWebSocket.reconnect();
+                push(row(9, 'live'));
+                result.reseed([row(1, 'older')]);
+
+                expect(result.items.value.map((r) => r.id)).toEqual([9, 1]);
+
+                vi.advanceTimersByTime(RECONNECT_RELOAD_TIMEOUT_MS);
+                await nextTick();
+                result.reseed([row(1, 'older')]);
+
+                expect(result.items.value).toEqual([row(1, 'older')]);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('re-applies buffered rows through replaces on reseed', () => {
+            const { result } = mountList({
+                refresh: () => {},
+                replaces: (current, incoming) =>
+                    Number(incoming.message) > Number(current.message),
+            });
+
+            fakeWebSocket.reconnect();
+            push(row(1, '3'));
+            result.reseed([row(1, '5'), row(2, 'x')]);
+
+            expect(result.items.value).toEqual([row(1, '5'), row(2, 'x')]);
         });
 
         it('reseed() clears missedReconnect', () => {
@@ -246,13 +303,13 @@ describe('useRealtimeList', () => {
             result.unsubscribe();
             result.subscribe();
             fakeWebSocket.reconnect();
-            push({ id: 9, v: 'live' });
+            push(row(9, 'live'));
 
             dones[0]();
             await nextTick();
             result.reseed([]);
 
-            expect(result.items.value).toEqual([{ id: 9, v: 'live' }]);
+            expect(result.items.value).toEqual([row(9, 'live')]);
         });
 
         it('keeps the buffer until the last of two overlapping reloads is done', async () => {
@@ -265,13 +322,13 @@ describe('useRealtimeList', () => {
 
             fakeWebSocket.reconnect();
             fakeWebSocket.reconnect();
-            push({ id: 9, v: 'live' });
+            push(row(9, 'live'));
 
             dones[0]();
             await nextTick();
             result.reseed([]);
 
-            expect(result.items.value).toEqual([{ id: 9, v: 'live' }]);
+            expect(result.items.value).toEqual([row(9, 'live')]);
 
             dones[1]();
             await nextTick();

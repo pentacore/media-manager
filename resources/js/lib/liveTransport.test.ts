@@ -11,7 +11,7 @@ vi.mock('@/composables/useWebSocket', () => mocks);
 
 function fakeLease() {
     const lease = {
-        listen: vi.fn(() => lease),
+        listenToAny: vi.fn(() => lease),
         release: vi.fn(),
     };
 
@@ -37,7 +37,10 @@ describe('liveTransport.subscribe', () => {
         );
 
         expect(mocks.acquirePrivateChannel).toHaveBeenCalledWith('members.1');
-        expect(lease.listen).toHaveBeenCalledWith('.MovieUpdated', handler);
+        expect(lease.listenToAny).toHaveBeenCalledWith(
+            '.MovieUpdated',
+            handler,
+        );
 
         unsubscribe();
 
@@ -54,8 +57,12 @@ describe('liveTransport.subscribe', () => {
         liveTransport.subscribe(channel, '.Custom', handler);
         liveTransport.subscribe(channel, '\\App\\Events\\Full', handler);
 
-        expect(lease.listen).toHaveBeenNthCalledWith(1, '.Custom', handler);
-        expect(lease.listen).toHaveBeenNthCalledWith(
+        expect(lease.listenToAny).toHaveBeenNthCalledWith(
+            1,
+            '.Custom',
+            handler,
+        );
+        expect(lease.listenToAny).toHaveBeenNthCalledWith(
             2,
             '\\App\\Events\\Full',
             handler,
@@ -77,7 +84,7 @@ describe('liveTransport.subscribe', () => {
     it('releases the lease when listen throws, and warns', () => {
         const lease = fakeLease();
 
-        lease.listen.mockImplementation(() => {
+        lease.listenToAny.mockImplementation(() => {
             throw new Error('boom');
         });
         mocks.acquirePrivateChannel.mockReturnValue(lease);
@@ -111,7 +118,7 @@ describe('liveTransport.subscribe', () => {
     it('survives a release that also throws', () => {
         const lease = fakeLease();
 
-        lease.listen.mockImplementation(() => {
+        lease.listenToAny.mockImplementation(() => {
             throw new Error('boom');
         });
         lease.release.mockImplementation(() => {

@@ -13,18 +13,23 @@ function acquirePrivateChannel(name: string): ChannelLease {
     const own: Listener[] = [];
     let released = false;
 
+    function listen(
+        event: string,
+        callback: (payload: never) => void,
+    ): ChannelLease {
+        const listener: Listener = { event, callback };
+
+        own.push(listener);
+        channels.set(name, [...(channels.get(name) ?? []), listener]);
+
+        return lease;
+    }
+
     const lease: ChannelLease = {
-        listen<T>(event: string, callback: (payload: T) => void) {
-            const listener: Listener = {
-                event,
-                callback: callback as (payload: never) => void,
-            };
-
-            own.push(listener);
-            channels.set(name, [...(channels.get(name) ?? []), listener]);
-
-            return lease;
-        },
+        // One runtime implementation, like production; the typed `listen`
+        // and the untyped `listenToAny` differ only in their signatures.
+        listen: listen as ChannelLease['listen'],
+        listenToAny: listen as ChannelLease['listenToAny'],
         release() {
             if (released) {
                 return;
