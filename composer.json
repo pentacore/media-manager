@@ -90,6 +90,7 @@
             "@analyse",
             "pnpm run check",
             "pnpm run types:check",
+            "pnpm run test:js",
             "@php artisan test --compact --parallel --cache-directory=storage/framework/cache/phpunit --exclude-testsuite=Browser"
         ],
         "test:browser": [

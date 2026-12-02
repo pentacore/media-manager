@@ -187,6 +187,9 @@ jobs:
       - name: TypeScript types
         run: pnpm run types:check
 
+      - name: Frontend unit tests
+        run: pnpm run test:js
+
   # Works out how many browser shards the suite needs from the per-class
   # timings in tests/.pest/shards.json (.github/scripts/browser-shard-matrix.sh):
   # total time / target per shard, capped where the slowest class would decide
