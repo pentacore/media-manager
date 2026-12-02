@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Broadcasting\LiveChannels;
+use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
 use App\Models\WebhookEvent;
 use Illuminate\Broadcasting\InteractsWithSockets;
@@ -12,7 +13,10 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
 
+// Only the primary channel: the attribute takes one channel (https://github.com/pentacore/Laravel-Typefinder/issues/251).
+#[TypefinderBroadcast(channel: 'dashboard', channelType: 'private')]
 class WebhookEventProcessed implements ShouldBroadcast
 {
     use Dispatchable;
@@ -54,7 +58,7 @@ class WebhookEventProcessed implements ShouldBroadcast
      * filter on `service_type`; `WebhookReceived` fires at receipt, before
      * processing, and is not a reload signal.
      *
-     * @return array<string, mixed>
+     * @return array{id: int, service_connection_id: int, service_type: value-of<ServiceType>|null, event_type: string, processed_at: string|null}
      */
     public function broadcastWith(): array
     {

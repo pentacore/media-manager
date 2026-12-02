@@ -377,17 +377,12 @@ function subscribeToConversation(conversationId: string | null): void {
     const key = `ai-chat.${userId.value}.${conversationId}`;
     activeChannelLease = acquirePrivateChannel(key).listen(
         '.AgentStepUpdate',
-        (event: {
-            conversation_id: string;
-            tool_name: string;
-            status: 'started' | 'finished';
-            occurred_at: string;
-        }) => {
+        (event) => {
             const step: AgentStep = {
                 conversationId: event.conversation_id,
                 toolName: event.tool_name,
                 status: event.status,
-                occurredAt: event.occurred_at,
+                occurredAt: event.occurred_at ?? new Date().toISOString(),
             };
             setPendingStep(step);
         },

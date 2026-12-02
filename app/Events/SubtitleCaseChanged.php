@@ -35,7 +35,7 @@ final class SubtitleCaseChanged implements ShouldBroadcast, ShouldDispatchAfterC
     }
 
     /**
-     * @return array<string, int|string|null>
+     * @return array{id: int, bazarr_connection_id: int, from: value-of<SubtitleCaseStatus>, status: value-of<SubtitleCaseStatus>, updated_at: string|null}
      */
     public function broadcastWith(): array
     {

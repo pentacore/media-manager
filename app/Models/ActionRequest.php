@@ -26,7 +26,7 @@ use Override;
  * @property int $id
  * @property int|null $webhook_event_id
  * @property string $type
- * @property string $origin
+ * @property 'system'|'chat'|'agent'|'manual' $origin
  * @property string|null $title
  * @property string|null $description
  * @property list<array{label: string, value: string}>|null $details

@@ -37,7 +37,7 @@ class DashboardStatsUpdated implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{activeServices: int, totalServices: int, healthyServices: int, recentWebhooks: int, pendingActions: int, recentActions: int, failedActions: int, updatedAt: string|null}
      */
     public function broadcastWith(): array
     {

@@ -28,6 +28,7 @@ import { useActionQueueLive } from '@/composables/useActionQueueLive';
 import { useBulkSelection } from '@/composables/useBulkSelection';
 import { useCan } from '@/composables/useCan';
 import { useConfirm } from '@/composables/useConfirm';
+import { useResponseSettled } from '@/composables/useResponseSettled';
 import { focusAfterBulk, submitBulk } from '@/lib/bulk';
 import { hasSubtitleAuditFollowUps } from '@/lib/subtitleAudit';
 import { dashboard } from '@/routes';
@@ -101,12 +102,22 @@ function openSheet(id: number): void {
     sheetOpen.value = true;
 }
 
+const { whenResponsesSettled } = useResponseSettled();
+
 /**
  * A deep link is one-shot: once the sheet closes, drop `?request=` from the
  * URL and the history entry (a client-side replace, no new entry), so a
  * reload or a back/forward return does not reopen it.
+ *
+ * The replace waits until no server response is mid-apply: one started while
+ * a counts reload or the approve's redirect is being applied would drop that
+ * response (see useResponseSettled).
  */
 function forgetDeepLink(): void {
+    whenResponsesSettled(replaceWithoutDeepLink);
+}
+
+function replaceWithoutDeepLink(): void {
     const url = new URL(window.location.href);
 
     if (!url.searchParams.has('request')) {

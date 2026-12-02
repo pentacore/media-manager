@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Enums\ActivityLogCategory;
+use App\Enums\ServiceType;
 use App\Models\ActivityLog;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -12,12 +13,15 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
 
 /**
  * Dispatched after commit: a row written inside a transaction that rolls
  * back must never reach a browser, and the queued broadcast job must never
  * try to restore a row that does not exist.
  */
+// Only the primary channel: the attribute takes one channel (https://github.com/pentacore/Laravel-Typefinder/issues/251).
+#[TypefinderBroadcast(channel: 'activity', channelType: 'private')]
 class ActivityLogCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;
@@ -57,7 +61,7 @@ class ActivityLogCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int, action: string, category: value-of<ActivityLogCategory>, description: string, user_name: string|null, service_id: int|null, service_name: string|null, service_type: value-of<ServiceType>|null, subject_type: string|null, subject_id: int|null, metadata: array<array-key, mixed>|null, created_at: string|null}
      */
     public function broadcastWith(): array
     {

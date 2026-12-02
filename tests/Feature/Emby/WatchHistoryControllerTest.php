@@ -95,6 +95,22 @@ test('viewer sees zero activities when they have no emby link', function (): voi
         );
 });
 
+test('each row carries its updated_at, which orders live updates of it', function (): void {
+    $admin = User::factory()->admin()->create();
+    $activity = EmbyActivity::factory()->create([
+        'created_at' => now()->subHour(),
+        'updated_at' => now()->subMinutes(5),
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('monitoring.watch-history'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('activities.data.0.id', $activity->id)
+            ->where('activities.data.0.updated_at', $activity->updated_at->toISOString())
+        );
+});
+
 test('since=today only returns activities from the local current day', function (): void {
     $admin = User::factory()->admin()->create();
     $link = EmbyUserLink::factory()->create();

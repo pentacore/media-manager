@@ -1,5 +1,6 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import type { BroadcastEvents } from '@/typefinder';
 
 interface ReverbConfig {
     key: string;
@@ -141,8 +142,28 @@ export function onReconnect(callback: () => void): () => void {
     };
 }
 
+/** A broadcast name as `broadcastAs()` gives it (Typefinder's `BroadcastEvents`). */
+export type BroadcastEventName = keyof BroadcastEvents;
+
 export interface ChannelLease {
-    listen: <T>(event: string, callback: (payload: T) => void) => ChannelLease;
+    /**
+     * Listens for a broadcast event by its `broadcastAs()` name. The leading
+     * `.` makes Echo use the name as is (no `App\Events` namespace), and the
+     * payload is typed from the event's generated `broadcastWith()` shape.
+     */
+    listen: <E extends BroadcastEventName>(
+        event: `.${E}`,
+        callback: (payload: BroadcastEvents[E]) => void,
+    ) => ChannelLease;
+    /**
+     * Listens by a name only known at runtime, with an untyped payload. Only
+     * for transports that forward whatever name they are given (Inertia live
+     * props); everything else uses {@link ChannelLease.listen}.
+     */
+    listenToAny: (
+        event: string,
+        callback: (payload: unknown) => void,
+    ) => ChannelLease;
     release: () => void;
 }
 
@@ -164,13 +185,19 @@ export function acquirePrivateChannel(name: string): ChannelLease {
     }> = [];
     let released = false;
 
-    const lease: ChannelLease = {
-        listen<T>(event: string, callback: (payload: T) => void): ChannelLease {
-            channel.listen(event, callback);
-            listeners.push({ event, callback });
+    function listen(
+        event: string,
+        callback: (payload: never) => void,
+    ): ChannelLease {
+        channel.listen(event, callback);
+        listeners.push({ event, callback });
 
-            return lease;
-        },
+        return lease;
+    }
+
+    const lease: ChannelLease = {
+        listen,
+        listenToAny: listen,
         release(): void {
             if (released) {
                 return;

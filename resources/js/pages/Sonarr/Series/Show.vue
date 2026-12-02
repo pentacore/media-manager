@@ -14,6 +14,7 @@ import type {
     QualityProfile,
     SeriesDetail,
 } from '@/components/series';
+import { useResponseSettled } from '@/composables/useResponseSettled';
 import { dashboard } from '@/routes';
 import type { UpstreamList } from '@/types';
 
@@ -85,20 +86,18 @@ function deepLinkKey(url: string): string | null {
 }
 
 /**
- * True from a response's `beforeUpdate` until its visit finishes. Inertia
- * applies a response in steps, and a client-side visit (`router.replace`)
- * started in between supersedes it: the response is dropped and the visit
- * commits the props it read before, so a close that lands while the
- * deferred `episodes` are being applied would leave the seasons on their
- * skeletons for good (`CurrentPage.set` in @inertiajs/core 3.11 bails when
- * a newer set changed its `componentId`). The cleanup waits for it instead.
- *
- * One boolean covers every visit, so an unrelated visit's `finish` can clear
- * it early (a sub-millisecond overlap). An interrupted cached response can
- * leave it set until the next `finish`, which only delays the URL cleanup.
+ * The deep-link cleanup is a client-side visit, and one started while a
+ * server response is being applied drops that response (see
+ * useResponseSettled): a close that lands while the deferred `episodes` are
+ * being applied would leave the seasons on their skeletons for good. The
+ * cleanup waits for every such response to finish first.
  */
-let applyingResponse = false;
-let dropAfterResponse = false;
+const { whenResponsesSettled } = useResponseSettled();
+
+/** Drops the deep-link params once no server response is mid-apply. */
+function dropDeepLinkParams(): void {
+    whenResponsesSettled(replaceDeepLinkUrl);
+}
 
 /**
  * Drops the deep-link params from the URL as a client-side replace (no
@@ -110,13 +109,7 @@ let dropAfterResponse = false;
  * showing the clean one, so the `page.url` watcher never fires. Re-check
  * once the replace has finished, a few times at most.
  */
-function dropDeepLinkParams(attemptsLeft = 3): void {
-    if (applyingResponse) {
-        dropAfterResponse = true;
-
-        return;
-    }
-
+function replaceDeepLinkUrl(attemptsLeft = 3): void {
     const url = new URL(page.url, 'http://localhost');
 
     if (
@@ -139,7 +132,9 @@ function dropDeepLinkParams(attemptsLeft = 3): void {
                 dismissedDeepLink.value !== null &&
                 deepLinkKey(page.url) === dismissedDeepLink.value
             ) {
-                dropDeepLinkParams(attemptsLeft - 1);
+                whenResponsesSettled(() =>
+                    replaceDeepLinkUrl(attemptsLeft - 1),
+                );
             }
         },
     });
@@ -195,17 +190,6 @@ let stopListening: (() => void)[] = [];
 
 onMounted(() => {
     stopListening = [
-        router.on('beforeUpdate', () => {
-            applyingResponse = true;
-        }),
-        router.on('finish', () => {
-            applyingResponse = false;
-
-            if (dropAfterResponse) {
-                dropAfterResponse = false;
-                dropDeepLinkParams();
-            }
-        }),
         router.on('before', (event) => {
             const visit = event.detail.visit;
 

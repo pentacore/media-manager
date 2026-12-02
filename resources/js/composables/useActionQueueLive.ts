@@ -76,7 +76,7 @@ export function useActionQueueLive(
         reseed,
         subscribe: subscribeCreated,
         unsubscribe: unsubscribeCreated,
-    } = useRealtimeList<ActionRequestRow>({
+    } = useRealtimeList<ActionRequestRow, 'ActionRequestCreated'>({
         channel: ACTIONS_CHANNEL,
         event: 'ActionRequestCreated',
         keyField: 'id',
@@ -85,6 +85,8 @@ export function useActionQueueLive(
         // A late Created broadcast must not roll back a row a newer status
         // change already moved on.
         replaces: pushedRowIsCurrent,
+        // A request is created before any replacement attempt for it.
+        map: (payload) => ({ ...payload, replacement_attempt: null }),
         // A batch's rows are fixed when its view opens; an unrelated new
         // request never belongs there, so it raises no "new requests" notice.
         countsAsStale: () => props.filters.subtitle_audit_batch === null,
@@ -389,13 +391,10 @@ export function useActionQueueLive(
         });
 
         statusLease = acquirePrivateChannel(ACTIONS_CHANNEL)
-            .listen(
-                '.ActionRequestStatusChanged',
-                (event: LiveStatusChange) => {
-                    applyStatusChange(event);
-                    scheduleStatusCountsReload();
-                },
-            )
+            .listen('.ActionRequestStatusChanged', (event) => {
+                applyStatusChange(event);
+                scheduleStatusCountsReload();
+            })
             .listen('.ActionRequestCreated', () =>
                 scheduleStatusCountsReload(),
             );
@@ -407,18 +406,15 @@ export function useActionQueueLive(
         if (isAdmin.value) {
             attemptLease = acquirePrivateChannel(
                 'admin.media-replacement',
-            ).listen(
-                '.MediaReplacementAttemptChanged',
-                (event: { action_request_id: number }) => {
-                    if (
-                        visibleRequests.value.some(
-                            (row) => row.id === event.action_request_id,
-                        )
-                    ) {
-                        scheduleRequestsReload();
-                    }
-                },
-            );
+            ).listen('.MediaReplacementAttemptChanged', (event) => {
+                if (
+                    visibleRequests.value.some(
+                        (row) => row.id === event.action_request_id,
+                    )
+                ) {
+                    scheduleRequestsReload();
+                }
+            });
         }
     }
 

@@ -102,7 +102,7 @@
         "Tests\\Browser\\ProwlarrGrabTest": 1.8849,
         "Tests\\Browser\\ProwlarrReleaseLinksTest": 1.1771,
         "Tests\\Browser\\RealtimeFlowsTest": 0.0696,
-        "Tests\\Browser\\RealtimeReconnectTest": 20.955,
+        "Tests\\Browser\\RealtimeReconnectTest": 29.8492,
         "Tests\\Browser\\RequestsCardTest": 3.5389,
         "Tests\\Browser\\SabnzbdBulkTest": 28.6142,
         "Tests\\Browser\\SabnzbdDownloadsTest": 17.6119,

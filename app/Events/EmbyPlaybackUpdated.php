@@ -37,7 +37,7 @@ class EmbyPlaybackUpdated implements ShouldBroadcast
      * History derives it from `user_id` with the same rule as
      * EmbyActivity::playedStateEditableBy(), and the server re-checks.
      *
-     * @return array<string, mixed>
+     * @return array{id: int, emby_user_link_id: int, user_id: int, media_type: string, media_title: string, series_title: string|null, action: string, play_position: int|null, duration_ticks: int|null, emby_username: string, created_at: string|null, updated_at: string|null}
      */
     public function broadcastWith(): array
     {

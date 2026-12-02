@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Enums\ServiceType;
 use App\Models\WebhookEvent;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -25,7 +26,7 @@ class WebhookReceived implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int, service_connection_id: int, service_name: string, service_type: value-of<ServiceType>, event_type: string, created_at: string|null}
      */
     public function broadcastWith(): array
     {

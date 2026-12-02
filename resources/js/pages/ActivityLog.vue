@@ -88,7 +88,7 @@ const {
     resume,
     reseed,
     subscribe,
-} = useRealtimeList<ActivityLogResource>({
+} = useRealtimeList<ActivityLogResource, 'ActivityLogCreated'>({
     channel: 'activity',
     event: 'ActivityLogCreated',
     keyField: 'id',
@@ -101,7 +101,7 @@ const {
 // Audit rows arrive on their own admin-only channel. They are never merged
 // live (they would bypass the category filter); they only bump the
 // "N new" counter that offers a refresh.
-const auditFeed = useRealtimeList<ActivityLogResource>({
+const auditFeed = useRealtimeList<ActivityLogResource, 'ActivityLogCreated'>({
     channel: 'activity.audit',
     event: 'ActivityLogCreated',
     keyField: 'id',
@@ -155,7 +155,14 @@ const visibleLogs = computed(() =>
 function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['logs'], onFinish: done });
+    // An unchanged answer keeps the old prop (Inertia preserves equal
+    // props), so the watcher never reseeds: reseed here too, which clears
+    // the "N new" and reconnect notices either way.
+    router.reload({
+        only: ['logs'],
+        onSuccess: () => reseed(props.logs.data),
+        onFinish: done,
+    });
     auditFeed.resume();
     auditFeed.pause();
 }
@@ -630,6 +637,7 @@ function formatAuditValue(value: unknown): string {
                     variant="ghost"
                     size="sm"
                     class="h-6 px-2 text-xs"
+                    data-activity-refresh
                     @click="refresh()"
                 >
                     Refresh
