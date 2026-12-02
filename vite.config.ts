@@ -20,9 +20,8 @@ const typefinderOptions = skipTypeGeneration
       ? { buildCommand: 'php artisan typefinder:generate --json --strict' }
       : {};
 
-// Vitest sets VITEST. Unit tests need neither type generator, and typefinder rewrites
-// resources/js/typefinder from the running dev-server hook even with its build command off
-// (pentacore/Laravel-Typefinder#252).
+// Vitest sets VITEST. Unit tests need no Wayfinder run (they read the routes already on disk),
+// so its plugin stays out; the Typefinder plugin skips itself under Vitest since 8.7.0.
 const underVitest = Boolean(process.env.VITEST);
 
 const confirmMessage =
@@ -76,8 +75,8 @@ export default defineConfig(({ command }) => ({
                       // types are already on disk. Args still get appended; `:` ignores them.
                       ...(skipTypeGeneration ? { command: ':' } : {}),
                   }),
-                  typefinder(typefinderOptions),
               ]),
+        typefinder(typefinderOptions),
     ]),
     // Vite externalises every runtime dependency from the SSR build by default, leaving bare
     // `import ... from "vue"` specifiers that need node_modules on disk to resolve. The production
