@@ -15,8 +15,6 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Brainstorms
 
-- **Frontend unit tests** (brainstorm): Vitest, `@vue/test-utils` and jsdom. For
-  example, the `inferChoices` unit cases are covered only by browser tests today.
 - **AI runs and an MCP server** (brainstorm): the draft design covers AI runs, an
   MCP foundation and AI management tools.
 - **AI features** (brainstorm):
