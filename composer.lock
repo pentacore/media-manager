@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "32b54c21921073dda5d0a99ebf892ba6",
+    "content-hash": "b3ef939e7a23907bbb74cd0229bd2a57",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4095,16 +4095,16 @@
         },
         {
             "name": "pentacore/laravel-typefinder",
-            "version": "8.6.0",
+            "version": "8.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/pentacore/Laravel-Typefinder.git",
-                "reference": "0832ca66faba61b62094b6fd8adce4f49ce2e348"
+                "reference": "b071544273a90215d9294d03f28518ca2389d011"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/0832ca66faba61b62094b6fd8adce4f49ce2e348",
-                "reference": "0832ca66faba61b62094b6fd8adce4f49ce2e348",
+                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/b071544273a90215d9294d03f28518ca2389d011",
+                "reference": "b071544273a90215d9294d03f28518ca2389d011",
                 "shasum": ""
             },
             "require": {
@@ -4166,8 +4166,8 @@
                 "issues": "https://github.com/pentacore/laravel-typefinder/issues",
                 "source": "https://github.com/pentacore/laravel-typefinder"
             },
-            "time": "2026-11-27T14:10:16+00:00",
-            "published-time": "2026-11-27T14:10:22+00:00"
+            "time": "2026-12-02T11:31:06+00:00",
+            "published-time": "2026-12-02T11:31:12+00:00"
         },
         {
             "name": "php-http/client-common",
