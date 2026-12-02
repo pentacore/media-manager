@@ -91,6 +91,17 @@ export default defineConfig(({ command }) => ({
         include: ['resources/js/**/*.test.ts'],
         restoreMocks: true,
         unstubGlobals: true,
+        // Only the logic layer Vitest is meant to cover. Pages and components are
+        // exercised by the Pest browser suite instead, so counting them here would
+        // only report how little of the UI has unit tests. The Codecov flag and the
+        // README badge say "frontend lib" for the same reason.
+        coverage: {
+            provider: 'v8',
+            include: ['resources/js/composables/**/*.ts', 'resources/js/lib/**/*.ts'],
+            exclude: ['**/*.test.ts', '**/*.d.ts'],
+            reporter: ['text-summary', 'lcov'],
+            reportsDirectory: 'build/coverage/js',
+        },
     },
     server: {
         watch: {

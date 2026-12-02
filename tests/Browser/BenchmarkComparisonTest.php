@@ -223,8 +223,9 @@ test('an admin re-judges both runs with a neutral judge and switches to its scor
         ->click('[data-compare-neutral-start]')
         ->assertSee('Neutral re-judge started.')
         ->assertSeeIn('[data-compare-rejudge-status]', 'Completed')
-        ->click(sprintf('[data-compare-score-source="%s"]', $key))
+        // Metric first: switching the score source must keep it.
         ->click('[data-compare-metric="avg_score"]')
+        ->click(sprintf('[data-compare-score-source="%s"]', $key))
         ->assertSeeIn(sprintf('[data-compare-figure="%s:%d"]', $gptA, $before->id), '6.0');
 
     expect(BenchmarkNeutralJudgement::query()->count())->toBe(8);
@@ -327,8 +328,10 @@ test('in a neutral score mode the drawer shows the neutral judge scores', functi
         ->assertSeeIn('[data-benchmark-drawer-candidate="0"] [data-benchmark-drawer-score]', '3.0 / 10')
         ->assertMissing('[data-benchmark-drawer-neutral]')
         ->keys('[data-benchmark-drawer]', 'Escape')
-        ->click('[data-compare-score-source="openai|gpt-neutral|provider_default"]')
+        // "Show all cases" first: switching the score source must keep it.
         ->click('[data-compare-case-grid="title"] [data-compare-show-all]')
+        ->click('[data-compare-score-source="openai|gpt-neutral|provider_default"]')
+        ->assertSeeIn('[data-compare-case-grid="title"] [data-compare-changed-count]', '0 of 4 rows changed')
         ->click(sprintf('[data-compare-cell="%d"]', $afterResult->id))
         ->assertSeeIn('[data-benchmark-drawer-neutral]', 'openai · gpt-neutral')
         ->assertSeeIn('[data-benchmark-drawer-candidate="0"] [data-benchmark-drawer-score]', '6.0 / 10')

@@ -50,7 +50,10 @@ function visit(next: Partial<CompareState>): void {
     router.get(
         compareUrl({ ...state.value, ...next }),
         {},
-        { preserveScroll: true },
+        // preserveState keeps each table's own choices (metric, "Show all cases")
+        // across a score source, run or pair change instead of remounting them,
+        // including a click made while the visit is still in flight.
+        { preserveScroll: true, preserveState: true },
     );
 }
 

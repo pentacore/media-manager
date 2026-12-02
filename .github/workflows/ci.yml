@@ -187,8 +187,18 @@ jobs:
       - name: TypeScript types
         run: pnpm run types:check
 
+      # Coverage counts resources/js/composables and lib only (vite.config.ts);
+      # the codecov job uploads it under the frontend-lib flag.
       - name: Frontend unit tests
-        run: pnpm run test:js
+        run: pnpm run test:js:coverage
+
+      - name: Keep frontend coverage for Codecov
+        if: ${{ !cancelled() && hashFiles('build/coverage/js/lcov.info') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-frontend-lib
+          path: build/coverage/js/lcov.info
+          retention-days: 14
 
   # Works out how many browser shards the suite needs from the per-class
   # timings in tests/.pest/shards.json (.github/scripts/browser-shard-matrix.sh):
@@ -298,8 +308,9 @@ jobs:
           php-version: ${{ env.PHP_VERSION }}
           extensions: pdo_pgsql, redis, intl, bcmath, gd, zip, sodium
           tools: composer:v2
-          # PCOV only where coverage is collected: the browser shards gain nothing from it.
-          coverage: ${{ matrix.suite == 'unit-feature' && 'pcov' || 'none' }}
+          # Every leg collects backend coverage: pest-plugin-browser serves the app
+          # from the test process, so PCOV also sees what the browser tests reach.
+          coverage: pcov
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -347,19 +358,11 @@ jobs:
         if: matrix.suite == 'unit-feature'
         run: vendor/bin/pest --compact --parallel --exclude-testsuite=Browser --coverage-clover=build/coverage/clover.xml
 
-      # Coverage is reported, not gated: the summary lands on the run page and
-      # the Clover file is kept as an artifact for tools that read it.
+      # Coverage is reported, not gated: the unit & feature summary lands on the
+      # run page, and every leg's Clover file goes to the codecov job below.
       - name: Summarise coverage
         if: matrix.suite == 'unit-feature' && !cancelled() && hashFiles('build/coverage/clover.xml') != ''
         run: php .github/scripts/coverage-summary.php build/coverage/clover.xml >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage report
-        if: matrix.suite == 'unit-feature' && !cancelled() && hashFiles('build/coverage/clover.xml') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-clover
-          path: build/coverage/clover.xml
-          retention-days: 14
 
       # Browser tests drive a real Chromium via Playwright. Running them under
       # --parallel starves the box and intermittently trips Playwright's 15s
@@ -369,7 +372,15 @@ jobs:
       # and runs the browser suite with SSR errors fatal.
       - name: Run Pest (browser with SSR)
         if: matrix.suite == 'browser'
-        run: composer test:browser -- --shard=${{ matrix.shard }}
+        run: composer test:browser -- --shard=${{ matrix.shard }} --coverage-clover=build/coverage/clover.xml
+
+      - name: Keep backend coverage for Codecov
+        if: ${{ !cancelled() && hashFiles('build/coverage/clover.xml') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-backend-${{ strategy.job-index }}
+          path: build/coverage/clover.xml
+          retention-days: 14
 
       # A browser failure saves a screenshot of the page; keep it so a flake
       # shows what was on screen instead of only "Timeout 30000ms exceeded".
@@ -392,6 +403,60 @@ jobs:
     steps:
       - name: Check all Pest legs passed
         run: test "${{ needs.tests.result }}" = success
+
+  # One upload per flag, after every leg has finished, so Codecov never
+  # reports on a half-merged backend number (the browser shard count varies).
+  # Backend: unit & feature plus every browser shard, merged by Codecov.
+  # Frontend lib: Vitest over resources/js/composables and lib (codecov.yml).
+  codecov:
+    name: Upload coverage to Codecov
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [tests, js-lint]
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      # Codecov authenticates the upload with GitHub's OIDC token: no secret.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: build/coverage
+
+      - name: List backend coverage reports
+        id: backend
+        run: |
+          files=$(find build/coverage -path '*/coverage-backend-*/clover.xml' | sort | paste -sd, -)
+          echo "Backend reports: ${files:-none}"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+      # Fork PRs get no OIDC token; Codecov accepts tokenless uploads for them
+      # on a public repository. An upload failure never fails the run.
+      - name: Upload backend coverage
+        if: steps.backend.outputs.files != ''
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
+          files: ${{ steps.backend.outputs.files }}
+          disable_search: true
+          flags: backend
+          name: backend
+          fail_ci_if_error: false
+
+      - name: Upload frontend lib coverage
+        if: ${{ hashFiles('build/coverage/coverage-frontend-lib/lcov.info') != '' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
+          files: build/coverage/coverage-frontend-lib/lcov.info
+          disable_search: true
+          flags: frontend-lib
+          name: frontend-lib
+          fail_ci_if_error: false
 
   octane-smoke:
     name: Octane smoke test

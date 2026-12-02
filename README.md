@@ -1,5 +1,18 @@
 # MediaManager
 
+[![CI](https://github.com/pentacore/media-manager/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pentacore/media-manager/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/pentacore/media-manager?sort=semver)](https://github.com/pentacore/media-manager/releases/latest)
+[![Backend coverage](https://img.shields.io/codecov/c/github/pentacore/media-manager/main?flag=backend&label=coverage%3A%20backend&logo=codecov)](https://app.codecov.io/gh/pentacore/media-manager?flags%5B0%5D=backend)
+[![Frontend lib coverage](https://img.shields.io/codecov/c/github/pentacore/media-manager/main?flag=frontend-lib&label=coverage%3A%20frontend%20lib%20%28composables%20%2B%20lib%29&logo=codecov)](https://app.codecov.io/gh/pentacore/media-manager?flags%5B0%5D=frontend-lib)
+[![PHP 8.5](https://img.shields.io/badge/php-8.5-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![Laravel 13](https://img.shields.io/badge/laravel-13-FF2D20?logo=laravel&logoColor=white)](https://laravel.com/)
+[![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![Inertia 3](https://img.shields.io/badge/inertia-3-9553E9?logo=inertia&logoColor=white)](https://inertiajs.com/)
+
+Backend coverage counts Pest's unit, feature and browser suites over `app/`. Frontend lib
+coverage counts Vitest over `resources/js/composables` and `resources/js/lib` only; pages
+and components are exercised by the browser suite, which does not measure frontend coverage yet.
+
 A unified web UI for a self-hosted media stack — one dashboard for Sonarr, Radarr, Whisparr, Emby, Seerr, Prowlarr, SABnzbd, and Bazarr, with cross-service orchestration, real-time updates, and an approval workflow for destructive actions.
 
 MediaManager ingests webhooks from every service, normalises them into an activity feed, and dispatches follow-up actions across services (e.g. deleting a series in Emby can cue a matching delete in Sonarr, gated by approval). It ships with browse/add/remove UIs for TV and movies, a Seerr request console, a seasonal-anime browser, a Subtitle Center backed by Bazarr, an SABnzbd download queue, Emby Now Playing + watch history, a live service-health board, a statistics dashboard, per-user notifications (including ntfy push), and an optional multi-agent AI layer that drives the same approval pipeline — from a chat assistant to autonomous subtitle repair and media-file replacement.
