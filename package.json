@@ -11,8 +11,8 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "types:check": "vue-tsc --noEmit",
-        "test:js": "SKIP_TYPE_GENERATION=1 vp test run",
-        "test:js:watch": "SKIP_TYPE_GENERATION=1 vp test watch"
+        "test:js": "SKIP_TYPE_GENERATION=1 LARAVEL_BYPASS_ENV_CHECK=1 vp test run",
+        "test:js:watch": "SKIP_TYPE_GENERATION=1 LARAVEL_BYPASS_ENV_CHECK=1 vp test watch"
     },
     "devDependencies": {
         "@laravel/multiplex": "^0.4.5",
