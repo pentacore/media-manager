@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Models\MediaReplacementAttempt;
+use App\Models\ServiceConnection;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 
 /*
  * The client side of live props (resources/js/lib/liveTransport.ts) and the
@@ -108,5 +110,107 @@ test('a restored connection reloads the live props once', function (): void {
     ));
     expect($reloads)->toHaveCount(1)
         ->and(explode(',', (string) $reloads[0]))->toContain('attempts', 'statusCounts');
+    $webpage->assertNoSmoke();
+});
+
+/**
+ * @return array<string, mixed>
+ */
+function nowPlayingExampleSession(): array
+{
+    return [
+        'Id' => 'example-session-1',
+        'UserName' => 'Example User',
+        'Client' => 'Example Client',
+        'DeviceName' => 'Example Device',
+        'NowPlayingItem' => ['Id' => 'item-1', 'Name' => 'Example Movie', 'Type' => 'Movie', 'RunTimeTicks' => 18_000_000_000],
+        'PlayState' => ['PositionTicks' => 6_000_000_000, 'IsPaused' => false],
+    ];
+}
+
+test('now playing shows the empty state after a reconnect with no sessions', function (): void {
+    ServiceConnection::factory()->emby()->create(['url' => 'http://emby.example.test']);
+    $sessions = [nowPlayingExampleSession()];
+    fakeServiceHttp(function () use (&$sessions) {
+        return Http::response($sessions);
+    });
+    $this->actingAs(User::factory()->create());
+
+    $webpage = visit(route('monitoring.now-playing', absolute: false))
+        ->assertNoSmoke()
+        ->assertSee('Example Movie');
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    // Stopped while the connection was down.
+    $sessions = [];
+
+    $webpage->script(liveTransportStateChangeScript('connecting', 'connected'));
+    $webpage->script(liveTransportStateChangeScript('connected', 'unavailable'));
+    $webpage->script(liveTransportStateChangeScript('unavailable', 'connected'));
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-session-card]') === null"));
+
+    $webpage->assertSee('No active playback sessions')
+        ->assertDontSee('Example Movie')
+        ->assertNoSmoke();
+});
+
+test('now playing reloads its sessions when playback is broadcast', function (): void {
+    ServiceConnection::factory()->emby()->create(['url' => 'http://emby.example.test']);
+    $sessions = [];
+    fakeServiceHttp(function () use (&$sessions) {
+        return Http::response($sessions);
+    });
+    $this->actingAs(User::factory()->create());
+
+    $webpage = visit(route('monitoring.now-playing', absolute: false))
+        ->assertNoSmoke()
+        ->assertSee('No active playback sessions');
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $sessions = [nowPlayingExampleSession()];
+
+    $webpage->script(echoEmitScript('emby.activity', 'EmbyPlaybackUpdated', [
+        'id' => 1,
+        'emby_user_link_id' => 1,
+        'user_id' => null,
+        'media_type' => 'Movie',
+        'media_title' => 'Example Movie',
+        'series_title' => null,
+        'action' => 'started',
+        'play_position' => 0,
+        'duration_ticks' => 18_000_000_000,
+        'emby_username' => 'Example User',
+        'created_at' => '2026-10-12T10:00:00.000000Z',
+        'updated_at' => '2026-10-12T10:00:00.000000Z',
+    ], 2));
+    $webpage->script(confirmDialogWaitUntilScript("document.querySelector('[data-session-card]') !== null"));
+
+    expect(array_values(array_filter($webpage->script('window.__mmReloads'), fn (string $only): bool => in_array('sessions', explode(',', $only), true))))->not->toBeEmpty();
+    $webpage->assertSee('Example Movie')
+        ->assertNoSmoke();
+});
+
+test('the attempt detail page reloads on its own attempt channel', function (): void {
+    $attempt = MediaReplacementAttempt::factory()->verified()->create();
+    $other = MediaReplacementAttempt::factory()->verified()->create();
+    $this->actingAs(User::factory()->admin()->create());
+
+    $webpage = visit(route('admin.media-replacement.attempts.show', $attempt, absolute: false))->assertNoSmoke();
+    $webpage->script(appHydratedScript());
+    $webpage->script(reloadRecorderScript());
+
+    $channels = $webpage->script(echoSubscribedChannelsScript('admin.media-replacement.'.$attempt->id, 'MediaReplacementAttemptChanged'));
+    expect($channels)->toContain('private-admin.media-replacement.'.$attempt->id)
+        ->not->toContain('private-admin.media-replacement.'.$other->id);
+
+    // The subscribed-channels check above is the guard: the page never joins another attempt's channel.
+
+    $webpage->script(echoEmitScript('admin.media-replacement.'.$attempt->id, 'MediaReplacementAttemptChanged', ['id' => $attempt->id, 'status' => 'verified']));
+    $webpage->script(confirmDialogWaitUntilScript('window.__mmReloads.length > 0'));
+    $webpage->wait(1.5);
+
+    expect($webpage->script('window.__mmReloads'))->toBe(['attempt']);
     $webpage->assertNoSmoke();
 });

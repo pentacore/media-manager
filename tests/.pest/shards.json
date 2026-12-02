@@ -72,11 +72,11 @@
         "Tests\\Browser\\LibraryBulkActionsTest": 15.944,
         "Tests\\Browser\\LibraryBulkBarPhoneTest": 10.6015,
         "Tests\\Browser\\LibraryBulkKeyboardTest": 3.299,
-        "Tests\\Browser\\LibraryLiveReloadTest": 12.8131,
+        "Tests\\Browser\\LibraryLiveReloadTest": 16.5018,
         "Tests\\Browser\\LibraryQualityProfileNameTest": 4.595,
         "Tests\\Browser\\LibrarySyncTest": 1.4805,
         "Tests\\Browser\\LinkButtonNestingTest": 8.2755,
-        "Tests\\Browser\\LiveTransportTest": 5.9,
+        "Tests\\Browser\\LiveTransportTest": 10.3043,
         "Tests\\Browser\\LoginFormLabelsTest": 1.0986,
         "Tests\\Browser\\MediaManualDeleteApprovalTest": 3.5775,
         "Tests\\Browser\\MediaReplacementDialogTest": 1.1145,
@@ -92,7 +92,7 @@
         "Tests\\Browser\\NoConnectionEmptyStateTest": 1.8828,
         "Tests\\Browser\\NotificationChannelsTest": 3.8258,
         "Tests\\Browser\\NotificationMatrixPhoneTest": 1.1818,
-        "Tests\\Browser\\NotificationsLiveTest": 2.0054,
+        "Tests\\Browser\\NotificationsLiveTest": 3.9851,
         "Tests\\Browser\\OverlayCloseTest": 5.1434,
         "Tests\\Browser\\PageHeaderTest": 38.3268,
         "Tests\\Browser\\PasswordInputTest": 1.0771,
@@ -102,7 +102,7 @@
         "Tests\\Browser\\ProwlarrGrabTest": 1.8849,
         "Tests\\Browser\\ProwlarrReleaseLinksTest": 1.1771,
         "Tests\\Browser\\RealtimeFlowsTest": 0.0696,
-        "Tests\\Browser\\RealtimeReconnectTest": 13.3353,
+        "Tests\\Browser\\RealtimeReconnectTest": 20.955,
         "Tests\\Browser\\RequestsCardTest": 3.5389,
         "Tests\\Browser\\SabnzbdBulkTest": 28.6142,
         "Tests\\Browser\\SabnzbdDownloadsTest": 17.6119,
@@ -112,7 +112,7 @@
         "Tests\\Browser\\SeerrDeletedTitleTest": 1.0395,
         "Tests\\Browser\\SeerrRequestEditTest": 1.3669,
         "Tests\\Browser\\SeerrRequestsOutageTest": 0.6308,
-        "Tests\\Browser\\SeriesShowSectionsTest": 8.8076,
+        "Tests\\Browser\\SeriesShowSectionsTest": 10.7325,
         "Tests\\Browser\\ServerIncidentsTest": 3.7674,
         "Tests\\Browser\\ServerShowTest": 21.2487,
         "Tests\\Browser\\ServersTest": 12.662,
@@ -136,5 +136,5 @@
         "Tests\\Browser\\WideSettingsLayoutTest": 28.3
     },
     "checksum": "452cebd8cf14f5e48c2a4d00dbc41105",
-    "updated_at": "2026-11-27T21:59:08+00:00"
+    "updated_at": "2026-11-29T09:23:19+00:00"
 }

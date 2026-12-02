@@ -85,6 +85,22 @@ function deepLinkKey(url: string): string | null {
 }
 
 /**
+ * True from a response's `beforeUpdate` until its visit finishes. Inertia
+ * applies a response in steps, and a client-side visit (`router.replace`)
+ * started in between supersedes it: the response is dropped and the visit
+ * commits the props it read before, so a close that lands while the
+ * deferred `episodes` are being applied would leave the seasons on their
+ * skeletons for good (`CurrentPage.set` in @inertiajs/core 3.11 bails when
+ * a newer set changed its `componentId`). The cleanup waits for it instead.
+ *
+ * One boolean covers every visit, so an unrelated visit's `finish` can clear
+ * it early (a sub-millisecond overlap). An interrupted cached response can
+ * leave it set until the next `finish`, which only delays the URL cleanup.
+ */
+let applyingResponse = false;
+let dropAfterResponse = false;
+
+/**
  * Drops the deep-link params from the URL as a client-side replace (no
  * request, no remount, no new history entry), so a reload does not reopen
  * the dialog and following the same link again changes `page.url`.
@@ -95,6 +111,12 @@ function deepLinkKey(url: string): string | null {
  * once the replace has finished, a few times at most.
  */
 function dropDeepLinkParams(attemptsLeft = 3): void {
+    if (applyingResponse) {
+        dropAfterResponse = true;
+
+        return;
+    }
+
     const url = new URL(page.url, 'http://localhost');
 
     if (
@@ -169,25 +191,38 @@ watch(replaceDialogOpen, (open) => {
     dropDeepLinkParams();
 });
 
-let stopForgettingDismissedLink: (() => void) | null = null;
+let stopListening: (() => void)[] = [];
 
 onMounted(() => {
-    stopForgettingDismissedLink = router.on('before', (event) => {
-        const visit = event.detail.visit;
+    stopListening = [
+        router.on('beforeUpdate', () => {
+            applyingResponse = true;
+        }),
+        router.on('finish', () => {
+            applyingResponse = false;
 
-        if (
-            !visit.async &&
-            !visit.prefetch &&
-            deepLinkKey(visit.url.href) !== null
-        ) {
-            dismissedDeepLink.value = null;
-        }
-    });
+            if (dropAfterResponse) {
+                dropAfterResponse = false;
+                dropDeepLinkParams();
+            }
+        }),
+        router.on('before', (event) => {
+            const visit = event.detail.visit;
+
+            if (
+                !visit.async &&
+                !visit.prefetch &&
+                deepLinkKey(visit.url.href) !== null
+            ) {
+                dismissedDeepLink.value = null;
+            }
+        }),
+    ];
 });
 
 onUnmounted(() => {
-    stopForgettingDismissedLink?.();
-    stopForgettingDismissedLink = null;
+    stopListening.forEach((stop) => stop());
+    stopListening = [];
 });
 
 const interactiveOpen = ref(false);

@@ -108,6 +108,7 @@ function liveActivityRow(payload: PlaybackPayload): Activity {
 const {
     items: liveActivities,
     staleCount,
+    missedReconnect,
     pause,
     resume,
     reseed,
@@ -120,7 +121,7 @@ const {
     cap: props.activities.meta.per_page,
     map: liveActivityRow,
     // A restored connection runs the "N new" refresh (hoisted, below).
-    refresh: () => refresh(),
+    refresh: (done) => refresh(done),
 });
 
 watch(
@@ -149,10 +150,10 @@ const visibleActivities = computed(() =>
     merge.value ? liveActivities.value : props.activities.data,
 );
 
-function refresh(): void {
+function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['activities'] });
+    router.reload({ only: ['activities'], onFinish: done });
 }
 
 const togglingPlayed = ref<number | null>(null);
@@ -430,16 +431,25 @@ function currentFilter(): string {
 
         <!-- Stale notice -->
         <div
-            v-if="staleCount > 0"
+            v-if="staleCount > 0 || missedReconnect"
             data-watch-stale
             class="flex items-center justify-between rounded-md border border-accent/40 bg-accent/10 px-3 py-2 text-sm"
         >
             <span class="flex items-center gap-2 text-accent">
-                <Sparkles class="size-4" />
-                {{ staleCount }} new
-                {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
+                <Sparkles class="size-4 shrink-0" />
+                <span>
+                    <template v-if="staleCount > 0">
+                        {{ staleCount }} new
+                        {{ staleCount === 1 ? 'entry' : 'entries' }} arrived.
+                    </template>
+                    <template v-if="missedReconnect">
+                        Connection restored — new entries may have arrived.
+                    </template>
+                </span>
             </span>
-            <Button size="sm" variant="ghost" @click="refresh">Refresh</Button>
+            <Button size="sm" variant="ghost" @click="refresh()"
+                >Refresh</Button
+            >
         </div>
 
         <!-- Table -->
