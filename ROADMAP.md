@@ -108,6 +108,16 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   chat feels slow on easy messages, hard answers fall short, or chat spend
   grows. A cheap first step then is to record the score next to the model,
   latency and cost of each turn before routing on it.
+- **Frontend coverage from the browser suite** (brainstorm): the `frontend-lib`
+  Codecov flag counts only Vitest over `resources/js/composables` and `lib`, so
+  pages and components show no coverage although the Pest browser suite drives
+  them. Two routes: Chromium's own V8 coverage over CDP (real bundle, mapped
+  back through source maps; needs pest-plugin-browser to expose a CDP session or
+  a coverage hook), or an Istanbul-instrumented build whose `window.__coverage__`
+  is read with `$page->script()` before every full page load (works today, but
+  tests a different bundle and silently loses data on a missed reload). Either
+  adds a `frontend` flag and badge next to `frontend-lib`; SSR-rendered code
+  needs its own handling.
 
 ## Not planned
 
