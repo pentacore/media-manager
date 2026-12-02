@@ -15,8 +15,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
 
-// Only the primary channel: the attribute takes one channel (https://github.com/pentacore/Laravel-Typefinder/issues/251).
-#[TypefinderBroadcast(channel: 'dashboard', channelType: 'private')]
+// broadcastOn() adds the webhooks channels only when the row still has its connection, which generation cannot read.
+#[TypefinderBroadcast(channels: ['dashboard' => 'private', 'webhooks.{serviceType}' => 'private', 'webhooks.{serviceType}.{connectionId}' => 'private'])]
 class WebhookEventProcessed implements ShouldBroadcast
 {
     use Dispatchable;

@@ -1,3 +1,9 @@
+## [1.66.1](https://github.com/pentacore/media-manager/compare/v1.66.0...v1.66.1) (2026-12-02)
+
+### Bug Fixes
+
+* **tests:** let Vitest start under CI past laravel-vite-plugin's env check ([c752408](https://github.com/pentacore/media-manager/commit/c75240820d7838b294d58736ea87f9ad1f9a5e18))
+
 # [1.66.0](https://github.com/pentacore/media-manager/compare/v1.65.2...v1.66.0) (2026-12-02)
 
 ### Bug Fixes

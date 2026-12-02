@@ -521,7 +521,7 @@ vendor/bin/sail artisan users:create            # create a user with a chosen ro
 
 ## Running tests
 
-Run the full local gate before every commit. It runs Pint, Rector (dry run), Larastan, Vite+ `check` (Oxfmt and Oxlint), vue-tsc and the Unit and Feature suites in parallel, the same checks as CI apart from the browser suite:
+Run the full local gate before every commit. It runs Pint, Rector (dry run), Larastan, Vite+ `check` (Oxfmt and Oxlint), vue-tsc, the Vitest frontend unit tests and the Unit and Feature suites in parallel, the same checks as CI apart from the browser suite:
 
 ```bash
 vendor/bin/sail composer test
@@ -557,6 +557,7 @@ Other useful checks:
 vendor/bin/sail pnpm run check:fix     # vp check --fix: Oxfmt, then Oxlint fixes
 vendor/bin/sail pnpm run check         # vp check: format check and lint
 vendor/bin/sail pnpm run types:check   # vue-tsc --noEmit
+vendor/bin/sail pnpm run test:js       # Vitest frontend unit tests (test:js:watch to watch)
 vendor/bin/sail pnpm run build         # vp build && vp build --ssr
 ```
 

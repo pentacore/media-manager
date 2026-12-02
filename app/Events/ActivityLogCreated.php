@@ -20,8 +20,8 @@ use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
  * back must never reach a browser, and the queued broadcast job must never
  * try to restore a row that does not exist.
  */
-// Only the primary channel: the attribute takes one channel (https://github.com/pentacore/Laravel-Typefinder/issues/251).
-#[TypefinderBroadcast(channel: 'activity', channelType: 'private')]
+// broadcastOn() picks these from the row (audit or not, with or without a user), which generation cannot read.
+#[TypefinderBroadcast(channels: ['activity' => 'private', 'activity.audit' => 'private', 'App.Models.User.{userId}' => 'private'])]
 class ActivityLogCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;

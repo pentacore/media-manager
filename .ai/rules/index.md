@@ -26,6 +26,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Events/** | .ai/rules/events.md |
 | database/factories/*.php | .ai/rules/factories.md |
 | tests/Feature/** | .ai/rules/feature.md |
+| resources/js/lib/**, resources/js/composables/**, resources/js/test/**, resources/js/**/*.test.ts | .ai/rules/frontend-unit-tests.md |
 | ** | .ai/rules/general.md |
 | app/Http/** | .ai/rules/http.md |
 | app/Jobs/** | .ai/rules/jobs.md |

@@ -21,7 +21,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "minishlink/web-push": "^11.0",
-        "pentacore/laravel-typefinder": "^8.6.0",
+        "pentacore/laravel-typefinder": "^8.7.0",
         "socialiteproviders/authentik": "^5.3",
         "spatie/laravel-prometheus": "^1.6",
         "typesense/typesense-php": "^6.0"
@@ -90,6 +90,7 @@
             "@analyse",
             "pnpm run check",
             "pnpm run types:check",
+            "pnpm run test:js",
             "@php artisan test --compact --parallel --cache-directory=storage/framework/cache/phpunit --exclude-testsuite=Browser"
         ],
         "test:browser": [
