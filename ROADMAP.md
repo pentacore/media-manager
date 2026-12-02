@@ -98,6 +98,16 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   (pestphp/pest#1852). Bump and recheck when a fixed release lands.
 - **PHP 8.6**: move to it once it reaches general availability.
 
+## Maybe in the future
+
+- **Port to Laravel for Rust**
+  ([#520](https://github.com/pentacore/media-manager/issues/520)): maybe in the
+  future, once it has matured a bit (0.1.x, first release 2026-11-29). Most of the
+  stack has a counterpart already. Octane-specific code falls away and
+  `spatie/laravel-prometheus` can be removed altogether. Waiting on a laravel/ai
+  counterpart, 2FA and passkeys, and a typed-frontend replacement for Wayfinder
+  and Typefinder.
+
 ## Not planned
 
 - Rewording the decision agent and second opinion prompts away from "reject"
