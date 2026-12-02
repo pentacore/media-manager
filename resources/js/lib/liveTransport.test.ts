@@ -77,15 +77,18 @@ describe('liveTransport.subscribe', () => {
         );
 
         expect(mocks.acquirePrivateChannel).not.toHaveBeenCalled();
-        expect(console.warn).toHaveBeenCalledOnce();
+        expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+            'Live props only support private channels; "news" is public.',
+        );
         expect(() => unsubscribe()).not.toThrow();
     });
 
     it('releases the lease when listen throws, and warns', () => {
         const lease = fakeLease();
+        const error = new Error('boom');
 
         lease.listenToAny.mockImplementation(() => {
-            throw new Error('boom');
+            throw error;
         });
         mocks.acquirePrivateChannel.mockReturnValue(lease);
 
@@ -96,13 +99,18 @@ describe('liveTransport.subscribe', () => {
         );
 
         expect(lease.release).toHaveBeenCalledOnce();
-        expect(console.warn).toHaveBeenCalled();
+        expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+            'Could not subscribe to the live channel "members.1".',
+            error,
+        );
         expect(() => unsubscribe()).not.toThrow();
     });
 
     it('returns a no-op when acquiring the lease throws', () => {
+        const error = new Error('no echo');
+
         mocks.acquirePrivateChannel.mockImplementation(() => {
-            throw new Error('no echo');
+            throw error;
         });
 
         const unsubscribe = liveTransport.subscribe(
@@ -111,18 +119,23 @@ describe('liveTransport.subscribe', () => {
             handler,
         );
 
-        expect(console.warn).toHaveBeenCalled();
+        expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+            'Could not subscribe to the live channel "members.1".',
+            error,
+        );
         expect(() => unsubscribe()).not.toThrow();
     });
 
     it('survives a release that also throws', () => {
         const lease = fakeLease();
+        const listenError = new Error('boom');
+        const releaseError = new Error('release boom');
 
         lease.listenToAny.mockImplementation(() => {
-            throw new Error('boom');
+            throw listenError;
         });
         lease.release.mockImplementation(() => {
-            throw new Error('release boom');
+            throw releaseError;
         });
         mocks.acquirePrivateChannel.mockReturnValue(lease);
 
@@ -134,6 +147,16 @@ describe('liveTransport.subscribe', () => {
             ),
         ).not.toThrow();
         expect(console.warn).toHaveBeenCalledTimes(2);
+        expect(console.warn).toHaveBeenNthCalledWith(
+            1,
+            'Could not release the live channel lease.',
+            releaseError,
+        );
+        expect(console.warn).toHaveBeenNthCalledWith(
+            2,
+            'Could not subscribe to the live channel "members.1".',
+            listenError,
+        );
     });
 });
 
