@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Enums\HealthStatus;
+use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -31,7 +32,7 @@ class ServiceConnectionUpserted implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{id: int, type: value-of<ServiceType>, name: string, url: string, is_active: bool, health_status: value-of<HealthStatus>, health_message: string|null, version: string|null, latest_version: string|null, update_available: bool, last_seen_at: string|null}
      */
     public function broadcastWith(): array
     {

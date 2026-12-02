@@ -38,7 +38,7 @@ class LibraryInterventionChanged implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, int>
+     * @return array{count: int}
      */
     public function broadcastWith(): array
     {

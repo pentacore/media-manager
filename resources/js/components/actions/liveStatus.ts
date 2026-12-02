@@ -1,22 +1,14 @@
-import type { ActionRequestResource } from '@/typefinder';
+import type { ActionRequestResource, BroadcastEvents } from '@/typefinder';
 import { mergeLiveResult } from './failure';
 
 type ActionStatus = ActionRequestResource['status'];
 
-/** An ActionRequestStatusChanged payload, as the Action Queue reads it. */
-export interface LiveStatusChange {
-    id: number;
-    status: ActionStatus;
-    /** The member-safe result (null once a retry cleared it). */
-    result?: ActionRequestResource['result'];
-    updated_at: string;
-    /**
-     * The row's status version (action_requests.status_version, a database
-     * sequence taken on every status change). Missing from a broadcast built
-     * before the column existed.
-     */
-    status_version?: number | null;
-}
+/**
+ * An ActionRequestStatusChanged payload, as the Action Queue reads it. A
+ * broadcast queued before `status_version` existed can still land without
+ * it, so readers check it at runtime.
+ */
+export type LiveStatusChange = BroadcastEvents['ActionRequestStatusChanged'];
 
 /** What a live change is ordered against: a listed row or an earlier change. */
 interface StatusSnapshot {
@@ -53,7 +45,7 @@ function wholeSeconds(iso: string | null): number {
  * then applies the event, and a reseed lets the server row win.
  */
 export function compareLiveStatus(
-    live: LiveStatusChange,
+    live: StatusSnapshot,
     other: StatusSnapshot,
 ): number {
     const liveVersion = live.status_version;
@@ -121,15 +113,5 @@ export function pushedRowIsCurrent(
     listed: ActionRequestResource,
     pushed: ActionRequestResource,
 ): boolean {
-    return (
-        compareLiveStatus(
-            {
-                id: pushed.id,
-                status: pushed.status,
-                updated_at: pushed.updated_at ?? '',
-                status_version: pushed.status_version,
-            },
-            listed,
-        ) >= 0
-    );
+    return compareLiveStatus(pushed, listed) >= 0;
 }

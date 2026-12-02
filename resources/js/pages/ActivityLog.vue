@@ -88,7 +88,7 @@ const {
     resume,
     reseed,
     subscribe,
-} = useRealtimeList<ActivityLogResource>({
+} = useRealtimeList<ActivityLogResource, 'ActivityLogCreated'>({
     channel: 'activity',
     event: 'ActivityLogCreated',
     keyField: 'id',
@@ -101,7 +101,7 @@ const {
 // Audit rows arrive on their own admin-only channel. They are never merged
 // live (they would bypass the category filter); they only bump the
 // "N new" counter that offers a refresh.
-const auditFeed = useRealtimeList<ActivityLogResource>({
+const auditFeed = useRealtimeList<ActivityLogResource, 'ActivityLogCreated'>({
     channel: 'activity.audit',
     event: 'ActivityLogCreated',
     keyField: 'id',

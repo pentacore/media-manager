@@ -1,22 +1,43 @@
 import { nextTick, onUnmounted, ref } from 'vue';
 import type { Ref } from 'vue';
 import { useWebSocket } from '@/composables/useWebSocket';
-import type { ChannelLease } from '@/composables/useWebSocket';
+import type {
+    BroadcastEventName,
+    ChannelLease,
+} from '@/composables/useWebSocket';
+import type { BroadcastEvents } from '@/typefinder';
 
-export interface UseRealtimeListOptions<T, TPayload = T> {
+/**
+ * Turns a broadcast payload into a list row. Optional only when the payload
+ * already is a row; otherwise a payload that drifts from the row type would
+ * be listed as is.
+ */
+type RowMapping<T, TPayload> = [TPayload] extends [T]
+    ? {
+          /**
+           * Turns a broadcast payload into a list row. Needed when the
+           * page's row carries a per-reader field (a permission) that a
+           * broadcast shared by every reader cannot: derive it here, from
+           * what the payload does say.
+           */
+          map?: (payload: TPayload) => T;
+      }
+    : { map: (payload: TPayload) => T };
+
+export type UseRealtimeListOptions<
+    T,
+    E extends BroadcastEventName,
+> = RealtimeListOptions<T, E> & RowMapping<T, BroadcastEvents[E]>;
+
+interface RealtimeListOptions<T, E extends BroadcastEventName> {
     /** One private channel, or several that feed the same list. */
     channel: string | readonly string[];
-    event: string;
+    /** The event's `broadcastAs()` name, without the leading `.`. */
+    event: E;
     keyField: keyof T;
     initial?: T[];
     cap?: number;
     prepend?: boolean;
-    /**
-     * Turns a broadcast payload into a list row. Needed when the page's row
-     * carries a per-reader field (a permission) that a broadcast shared by
-     * every reader cannot: derive it here, from what the payload does say.
-     */
-    map?: (payload: TPayload) => T;
     /**
      * Whether an event for a row already listed replaces it (default:
      * always). A list whose rows carry an order passes its rule here, so a
@@ -29,7 +50,7 @@ export interface UseRealtimeListOptions<T, TPayload = T> {
      * (default: always). A list paused on a view that no event can ever join
      * (a batch's own rows) returns false, so no "N new" notice is raised.
      */
-    countsAsStale?: (payload: TPayload) => boolean;
+    countsAsStale?: (payload: BroadcastEvents[E]) => boolean;
     /**
      * Re-reads the list's rows from the server (the page's own refresh, whose
      * prop watcher reseeds the list). Given, it runs once when a dropped
@@ -73,7 +94,10 @@ export interface UseRealtimeList<T> {
  * events bump `staleCount` instead — the page is expected to render a
  * "N new entries" affordance that calls back into a refresh.
  */
-export function useRealtimeList<T, TPayload = T>({
+export function useRealtimeList<T, E extends BroadcastEventName>(
+    options: UseRealtimeListOptions<T, E>,
+): UseRealtimeList<T>;
+export function useRealtimeList<T, E extends BroadcastEventName>({
     channel,
     event,
     keyField,
@@ -84,7 +108,9 @@ export function useRealtimeList<T, TPayload = T>({
     replaces,
     countsAsStale,
     refresh,
-}: UseRealtimeListOptions<T, TPayload>): UseRealtimeList<T> {
+}: RealtimeListOptions<T, E> & {
+    map?: (payload: BroadcastEvents[E]) => T;
+}): UseRealtimeList<T> {
     const { acquirePrivateChannel, onReconnect } = useWebSocket();
     const channels: string[] =
         typeof channel === 'string' ? [channel] : [...channel];
@@ -133,7 +159,7 @@ export function useRealtimeList<T, TPayload = T>({
         }
     }
 
-    function receive(payload: TPayload): void {
+    function receive(payload: BroadcastEvents[E]): void {
         if (isPaused.value) {
             if (countsAsStale === undefined || countsAsStale(payload)) {
                 staleCount.value += 1;
@@ -142,6 +168,7 @@ export function useRealtimeList<T, TPayload = T>({
             return;
         }
 
+        // RowMapping makes `map` required unless the payload is a row.
         const row = map ? map(payload) : (payload as unknown as T);
 
         upsert(row);

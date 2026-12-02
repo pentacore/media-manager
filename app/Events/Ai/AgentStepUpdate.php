@@ -24,6 +24,9 @@ class AgentStepUpdate implements ShouldBroadcastNow
 
     public CarbonImmutable $occurredAt;
 
+    /**
+     * @param  self::STATUS_*  $status
+     */
     public function __construct(
         public int $userId,
         public string $conversationId,
@@ -44,7 +47,7 @@ class AgentStepUpdate implements ShouldBroadcastNow
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{conversation_id: string, tool_name: string, status: 'started'|'finished', occurred_at: string|null}
      */
     public function broadcastWith(): array
     {

@@ -30,6 +30,9 @@ class AiPriceRefreshStateChanged implements ShouldBroadcast
 
     public CarbonImmutable $occurredAt;
 
+    /**
+     * @param  self::STATE_*  $state
+     */
     public function __construct(
         public string $state,
         public ?User $triggeredBy = null,
@@ -53,7 +56,7 @@ class AiPriceRefreshStateChanged implements ShouldBroadcast
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{state: 'queued'|'running'|'succeeded'|'failed', triggered_by: array{id: int, name: string}|null, summary: string|null, error: string|null, added: int|null, total: int|null, occurred_at: string|null, run_id: int|null, mode: string|null, final_result: 'succeeded'|'partial'|'failed'|null, models_dev_status: string|null, source_statuses?: array<string, string>, providers_requested: int|null, providers_succeeded: int|null, providers_failed: int|null, models_created: int|null, models_updated: int|null, models_unchanged: int|null, models_locked: int|null, models_rejected: int|null, models_tiered: int|null, fallback_providers: list<string>|null, error_message: string|null}
      */
     public function broadcastWith(): array
     {
@@ -76,7 +79,7 @@ class AiPriceRefreshStateChanged implements ShouldBroadcast
      * Null-valued report keys so the broadcast contract is stable whether or
      * not a {@see RefreshReport} was attached to the event.
      *
-     * @return array<string, null>
+     * @return array{run_id: null, mode: null, final_result: null, models_dev_status: null, providers_requested: null, providers_succeeded: null, providers_failed: null, models_created: null, models_updated: null, models_unchanged: null, models_locked: null, models_rejected: null, models_tiered: null, fallback_providers: null, error_message: null}
      */
     private function emptyReportPayload(): array
     {

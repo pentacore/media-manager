@@ -26,14 +26,12 @@ import {
 import { useCan } from '@/composables/useCan';
 import { useRealtimeList } from '@/composables/useRealtimeList';
 import { dashboard } from '@/routes';
-import type { EmbyActivityResource } from '@/typefinder';
+import type { BroadcastEvents, EmbyActivityResource } from '@/typefinder';
 
 type Activity = EmbyActivityResource;
 
 /** An EmbyPlaybackUpdated payload: the row, minus the per-reader permission, plus its link's owner. */
-type PlaybackPayload = Omit<Activity, 'can_toggle_played'> & {
-    user_id: number | null;
-};
+type PlaybackPayload = BroadcastEvents['EmbyPlaybackUpdated'];
 
 interface PaginatorLink {
     url: string | null;
@@ -113,7 +111,7 @@ const {
     resume,
     reseed,
     subscribe,
-} = useRealtimeList<Activity, PlaybackPayload>({
+} = useRealtimeList<Activity, 'EmbyPlaybackUpdated'>({
     channel: 'emby.activity',
     event: 'EmbyPlaybackUpdated',
     keyField: 'id',
