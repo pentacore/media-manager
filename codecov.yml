@@ -1,0 +1,45 @@
+# Codecov reads two uploads per CI run (.github/workflows/ci.yml, codecov job):
+#   backend       Pest unit & feature + every browser shard (PCOV, Clover), app/
+#   frontend-lib  Vitest over resources/js/composables and lib only (vite.config.ts).
+#                 Pages and components are left out on purpose: the browser suite
+#                 covers them, and Vitest does not measure that (see ROADMAP.md).
+codecov:
+  require_ci_to_pass: false
+
+coverage:
+  precision: 1
+  round: down
+  range: '40...85'
+  # Reported, not gated: the statuses never fail a pull request.
+  status:
+    project:
+      backend:
+        flags: [backend]
+        informational: true
+      frontend-lib:
+        flags: [frontend-lib]
+        informational: true
+    patch:
+      default:
+        informational: true
+
+flags:
+  backend:
+    paths:
+      - app/
+  frontend-lib:
+    paths:
+      - resources/js/composables/
+      - resources/js/lib/
+
+comment:
+  layout: 'header, diff, flags, files'
+  require_changes: true
+  behavior: default
+
+ignore:
+  - '**/*.test.ts'
+  - resources/js/typefinder/
+  - resources/js/actions/
+  - resources/js/routes/
+  - resources/js/wayfinder/
