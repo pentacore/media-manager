@@ -193,7 +193,9 @@ function embyManagementPlaybackPayload(int $id, ?int $ownerId, string $title): a
         'duration_ticks' => 18_000_000_000,
         'emby_username' => 'Example User',
         'created_at' => '2026-10-12T10:00:00.000000Z',
-        'updated_at' => '2026-10-12T10:00:00.000000Z',
+        // A real update is newer than the listed row; the page keeps the
+        // newer of the two by updated_at.
+        'updated_at' => now()->toISOString(),
     ];
 }
 
