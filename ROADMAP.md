@@ -41,12 +41,6 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
       `router.replace` that starts between a server response's `beforeUpdate`
       and its commit drops that response. `useResponseSettled` works around it ([#547](https://github.com/pentacore/media-manager/issues/547)).
-- **Frontend unit test minors**, from the review of the frontend unit tests pull
-  request.
-    - The `liveTransport.test.ts` `console.warn` assertions count calls but don't
-      check the message ([#548](https://github.com/pentacore/media-manager/issues/548)).
-    - `useChatStream`'s `!response.body` guard on an ok response has no test
-      ([#549](https://github.com/pentacore/media-manager/issues/549)).
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is
