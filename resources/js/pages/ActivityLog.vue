@@ -83,6 +83,7 @@ const merge = computed(() => !hasFilter.value && onFirstPage.value);
 const {
     items: liveLogs,
     staleCount,
+    missedReconnect,
     pause,
     resume,
     reseed,
@@ -94,7 +95,7 @@ const {
     initial: props.logs.data,
     cap: props.logs.meta.per_page,
     // A restored connection runs the "N new" refresh (hoisted, below).
-    refresh: () => refresh(),
+    refresh: (done) => refresh(done),
 });
 
 // Audit rows arrive on their own admin-only channel. They are never merged
@@ -151,10 +152,10 @@ const visibleLogs = computed(() =>
     merge.value ? liveLogs.value : props.logs.data,
 );
 
-function refresh(): void {
+function refresh(done?: () => void): void {
     // The prop watcher reseeds; pause state stays governed by the merge
     // watcher so a refresh in a filtered view does not un-pause the list.
-    router.reload({ only: ['logs'] });
+    router.reload({ only: ['logs'], onFinish: done });
     auditFeed.resume();
     auditFeed.pause();
 }
@@ -605,7 +606,9 @@ function formatAuditValue(value: unknown): string {
                     </button>
                 </div>
             </template>
-            <div class="ml-auto flex items-center gap-2">
+            <div
+                class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+            >
                 <span
                     v-if="newCount > 0"
                     class="flex items-center gap-1.5 text-xs text-accent"
@@ -614,12 +617,20 @@ function formatAuditValue(value: unknown): string {
                     <Sparkles class="size-3.5" />
                     {{ newCount }} new
                 </span>
+                <span
+                    v-if="missedReconnect"
+                    class="flex items-center gap-1.5 text-xs text-accent"
+                    data-activity-reconnect
+                >
+                    <Sparkles class="size-3.5" />
+                    Connection restored — new entries may have arrived.
+                </span>
                 <Button
-                    v-if="newCount > 0"
+                    v-if="newCount > 0 || missedReconnect"
                     variant="ghost"
                     size="sm"
                     class="h-6 px-2 text-xs"
-                    @click="refresh"
+                    @click="refresh()"
                 >
                     Refresh
                 </Button>

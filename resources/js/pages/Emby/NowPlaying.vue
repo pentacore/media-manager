@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { ExternalLink, FolderSync, RefreshCcw } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import LibraryRefreshController from '@/actions/App/Http/Controllers/Emby/LibraryRefreshController';
 import NowPlayingController from '@/actions/App/Http/Controllers/Emby/NowPlayingController';
 import {
@@ -18,7 +18,6 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/composables/useCan';
 import { useConnectionState } from '@/composables/useConnectionState';
-import { useEmbyActivity } from '@/composables/useEmbyActivity';
 import { dashboard } from '@/routes';
 
 interface NowPlayingItem {
@@ -94,8 +93,6 @@ function refreshLibrary(): void {
     );
 }
 
-const { subscribe, nowPlaying } = useEmbyActivity();
-
 // Real socket state — the pill previously hardcoded "Reverb connected" even
 // while the websocket was down.
 const { state: connectionState } = useConnectionState();
@@ -110,36 +107,6 @@ const connectionPill = computed(() => {
                 variant: 'danger' as const,
                 label: 'Reverb disconnected',
             };
-    }
-});
-
-let reloadTimer: ReturnType<typeof setTimeout> | null = null;
-let reloading = false;
-
-function scheduleReload(): void {
-    if (reloadTimer || reloading) {
-        return;
-    }
-
-    reloadTimer = setTimeout(() => {
-        reloadTimer = null;
-        reloading = true;
-        router.reload({
-            only: ['sessions'],
-            onFinish: () => {
-                reloading = false;
-            },
-        });
-    }, 1500);
-}
-
-watch(nowPlaying, () => scheduleReload(), { deep: true });
-
-onMounted(subscribe);
-onBeforeUnmount(() => {
-    if (reloadTimer) {
-        clearTimeout(reloadTimer);
-        reloadTimer = null;
     }
 });
 

@@ -18,6 +18,11 @@ final class LiveChannels
         return new PrivateChannel('dashboard');
     }
 
+    public static function embyActivity(): PrivateChannel
+    {
+        return new PrivateChannel('emby.activity');
+    }
+
     public static function webhooks(ServiceType $serviceType): PrivateChannel
     {
         return new PrivateChannel('webhooks.'.$serviceType->value);

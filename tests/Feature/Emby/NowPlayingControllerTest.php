@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\ServiceConnection;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -106,4 +107,20 @@ test('now playing prefers external_url for connection link', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('connection.url', 'https://emby.example.com')
         );
+});
+
+test('now playing sessions are a live prop on the emby activity channel', function (): void {
+    Http::fake(['emby.local:8096/Sessions' => Http::response([])]);
+
+    $page = $this->actingAs(User::factory()->create())
+        ->get(route('monitoring.now-playing'), ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) new HandleInertiaRequests()->version(request())])
+        ->assertOk()
+        ->json();
+
+    expect($page['liveProps']['sessions']['listeners'])->toBe([[
+        'channel' => ['name' => 'emby.activity', 'type' => 'private'],
+        'events' => ['EmbyPlaybackUpdated'],
+    ]])
+        ->and($page['liveProps']['sessions']['throttle'])->toBe(1500)
+        ->and($page['liveProps'])->toHaveCount(1);
 });

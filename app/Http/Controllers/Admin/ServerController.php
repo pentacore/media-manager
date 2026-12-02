@@ -33,8 +33,6 @@ class ServerController extends Controller
 {
     public function index(MonitoringSettings $monitoringSettings): Response
     {
-        $pushUrlHint = $monitoringSettings->pushUrlHint();
-
         return Inertia::render('Admin/Servers/Index', [
             'servers' => Inertia::live(function (): array {
                 $lengthAwarePaginator = Server::query()
@@ -54,13 +52,18 @@ class ServerController extends Controller
                     ],
                 ];
             }, on: [ServerReported::class, ServerIncidentChanged::class], channel: LiveChannels::servers()),
-            'latestAgentVersion' => AgentRelease::latest(),
-            'watcher' => [
-                'push_url_set' => $pushUrlHint !== null,
-                'push_url_hint' => $pushUrlHint,
-                'push_url_source' => $monitoringSettings->pushUrlSource(),
-                'environment_push_url_set' => $monitoringSettings->hasEnvironmentPushUrl(),
-            ],
+            // Closures, so a live reload of `servers` skips the cache and settings reads.
+            'latestAgentVersion' => AgentRelease::latest(...),
+            'watcher' => function () use ($monitoringSettings): array {
+                $pushUrlHint = $monitoringSettings->pushUrlHint();
+
+                return [
+                    'push_url_set' => $pushUrlHint !== null,
+                    'push_url_hint' => $pushUrlHint,
+                    'push_url_source' => $monitoringSettings->pushUrlSource(),
+                    'environment_push_url_set' => $monitoringSettings->hasEnvironmentPushUrl(),
+                ];
+            },
         ]);
     }
 

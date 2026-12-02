@@ -36,29 +36,24 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Ready to pick up
 
-- **Live props minors**, from the review of the live props pull request.
-    - Viewers' Watch history (always paused) and filtered or later-page activity
-      lists don't catch up after a reconnect until the user goes back to page 1;
-      consider showing the "N new" notice after a missed reconnect.
-    - The Emby Now Playing page (`useEmbyActivity`) has no reconnect catch-up.
-    - Live reloads of the attempts index, attempt detail and servers index still
-      run eager props (filter options, eager loads, push URL hint); make them
-      lazy if reload traffic matters.
-    - No browser test covers the attempt detail page's own
-      `admin.media-replacement.{id}` channel or Whisparr V2 `scenes` liveness.
-    - The Dashboard's reconnect reseed of recent activity can drop one row that
-      arrives while the reload is in flight.
-    - No browser test checks that the toast listener on the user's channel keeps
-      working next to the Notifications page's live props.
-    - The AI prices reconnect test checks only which prop reloads, not that the
-      refresh button's running state is re-read.
+- **Live props minors**, from the reviews of the live props pull requests.
     - Live props reload at most once a second (the old reload waited 1.5 s); if
       webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
       APIs too often, pass a longer throttle on those props.
-    - On a series opened from a replace link, the seasons sometimes stay on
-      their skeleton rows after the dialog is closed with Escape (about 1 run in
-      25 of `SeriesShowSectionsTest`): the deferred `episodes` response seems
-      lost after the deep-link cleanup replace. A later webhook reload recovers.
+    - `useRealtimeList`'s `refresh(done)`: a caller that never calls `done` keeps
+      the reconnect buffer open for good, and every later reseed re-applies old
+      rows. Nothing enforces the call; add a safety timeout or await the visit.
+    - A reseed while a reconnect reload is pending re-applies the buffer, so on
+      a list without `replaces` (Watch history progress) a newer row from a
+      manual Refresh can briefly roll back to the buffered one.
+    - No browser test clicks the Activity log's Refresh on the reconnect notice,
+      or holds two overlapping reconnect reloads.
+    - Inertia 3.11's `CurrentPage.set` drops a server response when a client
+      `router.replace` starts between its `beforeUpdate` and its commit. The
+      series page holds its deep-link cleanup until `finish` with one boolean
+      for every visit; track it per visit, check the other pages that call
+      `router.replace` or `replaceProp` while an async reload can land, and
+      report the race upstream.
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is

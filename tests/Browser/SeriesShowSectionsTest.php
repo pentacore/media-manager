@@ -443,3 +443,51 @@ test('a deferred response that lands after the replace dialog closed does not re
     $webpage->assertMissing('[data-replacement-dialog]')
         ->assertNoSmoke();
 });
+
+test('closing the replace dialog while the deferred episodes are being applied keeps them', function (): void {
+    // Inertia applies a response in steps, and a client-side visit started
+    // between its `beforeUpdate` and its commit supersedes it: the response
+    // is dropped and the visit commits the props it read before, without
+    // the episodes. The close below lands in that window, the way an Escape
+    // pressed just as a slow Sonarr read answers does.
+    seriesSectionsFakeSonarrWithFile($this->sonarr);
+    seriesSectionsFakeSonarrIndexList();
+    $this->actingAs(User::factory()->member()->create());
+    $linkUrl = route('media.series.show', ['id' => 7, 'replace_season' => 1, 'replace_episode' => 3], absolute: false);
+
+    $webpage = visit(route('media.series.index', absolute: false))
+        ->assertNoSmoke()
+        ->assertSeeIn('[data-series-card="7"]', 'Example Series Title');
+    $webpage->script(appHydratedScript());
+    $webpage->script(seriesSectionsHoldEpisodesScript());
+
+    $webpage->script(seriesSectionsInertiaVisitScript($linkUrl));
+    $webpage->assertPresent('[data-replacement-dialog][data-replacement-season="1"][data-replacement-episode="3"]');
+    $webpage->script(seriesSectionsWaitForHeldEpisodesScript());
+
+    $webpage->script(<<<'JS'
+        (() => {
+            const closeOnEpisodes = (event) => {
+                if (event.detail.page.props.episodes === undefined) {
+                    return;
+                }
+                document.removeEventListener('inertia:beforeUpdate', closeOnEpisodes);
+                document.querySelector('[data-replacement-dialog]')
+                    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            };
+            document.addEventListener('inertia:beforeUpdate', closeOnEpisodes);
+        })()
+        JS);
+    $webpage->script('window.__mmReleaseHeld()');
+
+    $webpage->script(seriesSectionsWaitForClosedReplaceDialogScript());
+    $webpage->script(seriesSectionsWaitUntilScript(
+        "document.querySelector('[data-season-card=\"1\"]') !== null",
+        'The episodes applied while the dialog closed never reached the page.',
+    ));
+
+    $webpage->assertMissing('[data-season-skeleton="1"]')
+        ->assertMissing('[data-replacement-dialog]')
+        ->assertNoSmoke();
+    expect($webpage->script('location.search'))->not->toContain('replace_');
+});
