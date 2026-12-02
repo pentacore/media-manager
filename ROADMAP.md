@@ -15,12 +15,9 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Brainstorms
 
-- **Frontend unit tests** (brainstorm): Vitest, `@vue/test-utils` and jsdom. For
-  example, the `inferChoices` unit cases are covered only by browser tests today.
 - **AI runs and an MCP server** (brainstorm): the draft design covers AI runs, an
   MCP foundation and AI management tools.
 - **AI features** (brainstorm):
-    - Jev score questions pick the chat model and reasoning tier per message.
     - `SearchMediaReleasesTool` should reach Whisparr.
     - Short-circuit a stuck download that is all samples.
     - A multi-download stuck-import verdict.
@@ -43,6 +40,11 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
       `router.replace` that starts between a server response's `beforeUpdate`
       and its commit drops that response. `useResponseSettled` works around it.
+- **Frontend unit test minors**, from the review of the frontend unit tests pull
+  request.
+    - The `liveTransport.test.ts` `console.warn` assertions count calls but don't
+      check the message.
+    - `useChatStream`'s `!response.body` guard on an ok response has no test.
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is
@@ -96,6 +98,14 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   `spatie/laravel-prometheus` can be removed altogether. Waiting on a laravel/ai
   counterpart, 2FA and passkeys, and a typed-frontend replacement for Wayfinder
   and Typefinder.
+- **Jev picks the chat model and reasoning tier per message** (parked
+  2026-12-02): a Jev score question in `ChatToolRouter`'s existing call would
+  choose the Chat tier from how hard a message is. Nothing in chat needs it
+  today: AI spend is about $1/month, hard answers are not falling short, and
+  chat has no answer-quality signal to tell whether routing helped. Revisit if
+  chat feels slow on easy messages, hard answers fall short, or chat spend
+  grows. A cheap first step then is to record the score next to the model,
+  latency and cost of each turn before routing on it.
 
 ## Not planned
 
