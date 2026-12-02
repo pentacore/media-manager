@@ -71,13 +71,22 @@ test('ci runs larastan at level 7 with no baseline', function (): void {
         ->and(base_path('phpstan-baseline.neon'))->not->toBeFile();
 });
 
-test('ci reports unit and feature coverage without gating on it', function (): void {
+test('ci reports backend and frontend lib coverage to codecov without gating on it', function (): void {
     $ci = (string) file_get_contents(base_path('.github/workflows/ci.yml'));
+    $codecov = (string) file_get_contents(base_path('codecov.yml'));
 
-    expect($ci)->toContain("coverage: \${{ matrix.suite == 'unit-feature' && 'pcov' || 'none' }}")
+    expect($ci)->toContain('coverage: pcov')
         ->toContain('--exclude-testsuite=Browser --coverage-clover=build/coverage/clover.xml')
+        ->toContain('composer test:browser -- --shard=${{ matrix.shard }} --coverage-clover=build/coverage/clover.xml')
         ->toContain('run: php .github/scripts/coverage-summary.php build/coverage/clover.xml >> "$GITHUB_STEP_SUMMARY"')
-        ->not->toContain('--min=');
+        ->toContain('run: pnpm run test:js:coverage')
+        ->toContain('id-token: write')
+        ->toContain('flags: backend')
+        ->toContain('flags: frontend-lib')
+        ->toContain('fail_ci_if_error: false')
+        ->not->toContain('--min=')
+        ->and(mb_substr_count($ci, 'informational: true'))->toBe(0)
+        ->and(mb_substr_count($codecov, 'informational: true'))->toBe(3);
 });
 
 test('ci, the release, sail and both production stages run node 26', function (): void {
