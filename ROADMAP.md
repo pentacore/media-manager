@@ -40,20 +40,9 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Live props reload at most once a second (the old reload waited 1.5 s); if
       webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
       APIs too often, pass a longer throttle on those props.
-    - `useRealtimeList`'s `refresh(done)`: a caller that never calls `done` keeps
-      the reconnect buffer open for good, and every later reseed re-applies old
-      rows. Nothing enforces the call; add a safety timeout or await the visit.
-    - A reseed while a reconnect reload is pending re-applies the buffer, so on
-      a list without `replaces` (Watch history progress) a newer row from a
-      manual Refresh can briefly roll back to the buffered one.
-    - No browser test clicks the Activity log's Refresh on the reconnect notice,
-      or holds two overlapping reconnect reloads.
-    - Inertia 3.11's `CurrentPage.set` drops a server response when a client
-      `router.replace` starts between its `beforeUpdate` and its commit. The
-      series page holds its deep-link cleanup until `finish` with one boolean
-      for every visit; track it per visit, check the other pages that call
-      `router.replace` or `replaceProp` while an async reload can land, and
-      report the race upstream.
+    - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
+      `router.replace` that starts between a server response's `beforeUpdate`
+      and its commit drops that response. `useResponseSettled` works around it.
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is
