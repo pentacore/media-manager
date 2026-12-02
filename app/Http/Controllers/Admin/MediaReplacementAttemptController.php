@@ -55,14 +55,15 @@ class MediaReplacementAttemptController extends Controller
                     ],
                 ];
             }, on: MediaReplacementAttemptChanged::class, channel: LiveChannels::mediaReplacement()),
-            'filters' => [
+            // Closures, so a live reload of `attempts` skips them (and the services query).
+            'filters' => fn (): array => [
                 'status' => $status !== '' ? $status : null,
                 'scope' => $scope !== '' ? $scope : null,
                 'service_id' => $serviceId > 0 ? $serviceId : null,
                 'search' => $search,
                 'unacknowledged' => $unacknowledged,
             ],
-            'filterOptions' => [
+            'filterOptions' => fn (): array => [
                 'statuses' => array_map(
                     static fn (MediaReplacementStatus $mediaReplacementStatus): array => ['value' => $mediaReplacementStatus->value, 'label' => $mediaReplacementStatus->label()],
                     MediaReplacementStatus::cases(),
@@ -88,59 +89,61 @@ class MediaReplacementAttemptController extends Controller
 
     public function show(MediaReplacementAttempt $mediaReplacementAttempt): Response
     {
-        $mediaReplacementAttempt->load(['serviceConnection:id,name,type', 'actionRequest:id,status', 'acknowledgedBy:id,name']);
-
-        $target = $this->arrayOrEmpty($mediaReplacementAttempt->target);
-        $serviceConnection = $mediaReplacementAttempt->serviceConnection;
-        $downloadId = $this->stringOrNull($mediaReplacementAttempt->download_id);
-
         return Inertia::render('Admin/MediaReplacement/Attempts/Show', [
-            'attempt' => Inertia::live(fn (): array => [
-                'id' => $mediaReplacementAttempt->id,
-                'action_request_id' => $mediaReplacementAttempt->action_request_id,
-                'status' => $mediaReplacementAttempt->status->value,
-                'failure_reason' => $mediaReplacementAttempt->failure_reason,
-                'scope' => $mediaReplacementAttempt->scope,
-                'service' => $serviceConnection === null ? null : [
-                    'id' => $serviceConnection->id,
-                    'name' => $serviceConnection->name,
-                    'type' => $serviceConnection->type->value,
-                ],
-                'display_name' => $this->stringOrNull($target['display_name'] ?? null),
-                'season_number' => is_int($target['season_number'] ?? null) ? $target['season_number'] : null,
-                'episode_numbers' => array_values(array_filter(is_array($target['episode_numbers'] ?? null) ? $target['episode_numbers'] : [], is_int(...))),
-                'timeline' => [
-                    'created_at' => $mediaReplacementAttempt->created_at?->toIso8601String(),
-                    'started_at' => $mediaReplacementAttempt->started_at?->toIso8601String(),
-                    'grab_attempted_at' => $mediaReplacementAttempt->grab_attempted_at?->toIso8601String(),
-                    'grab_accepted_at' => $mediaReplacementAttempt->grab_accepted_at?->toIso8601String(),
-                    'cleanup_completed_at' => $mediaReplacementAttempt->cleanup_completed_at?->toIso8601String(),
-                    'completed_at' => $mediaReplacementAttempt->completed_at?->toIso8601String(),
-                ],
-                'download_id' => $downloadId,
-                'target' => $target,
-                'candidate' => $this->arrayOrEmpty($mediaReplacementAttempt->candidate),
-                'verification' => $mediaReplacementAttempt->verification,
-                'required_languages' => $this->stringList($mediaReplacementAttempt->required_languages),
-                'monitoring' => [
-                    'was_monitored' => $mediaReplacementAttempt->was_monitored,
-                    'monitoring_suspended' => $mediaReplacementAttempt->monitoring_suspended,
-                ],
-                'acknowledged' => $mediaReplacementAttempt->acknowledged_at === null ? null : [
-                    'at' => $mediaReplacementAttempt->acknowledged_at->toIso8601String(),
-                    'by_name' => $mediaReplacementAttempt->acknowledgedBy?->name,
-                ],
-                'action_request' => [
-                    'id' => $mediaReplacementAttempt->action_request_id,
-                    'status' => $mediaReplacementAttempt->actionRequest->status->value,
-                ],
-                'links' => [
-                    'media' => $this->mediaLink($target, $serviceConnection),
-                    'action_request' => route('actions.requests.index', ['request' => $mediaReplacementAttempt->action_request_id]),
-                    'grab_queue' => $downloadId === null ? null : route('media.library.activity.queue'),
-                ],
-                'can' => $this->abilities($mediaReplacementAttempt),
-            ], on: MediaReplacementAttemptChanged::class, channel: LiveChannels::mediaReplacementAttempt($mediaReplacementAttempt->id)),
+            'attempt' => Inertia::live(function () use ($mediaReplacementAttempt): array {
+                $mediaReplacementAttempt->load(['serviceConnection:id,name,type', 'actionRequest:id,status', 'acknowledgedBy:id,name']);
+
+                $target = $this->arrayOrEmpty($mediaReplacementAttempt->target);
+                $serviceConnection = $mediaReplacementAttempt->serviceConnection;
+                $downloadId = $this->stringOrNull($mediaReplacementAttempt->download_id);
+
+                return [
+                    'id' => $mediaReplacementAttempt->id,
+                    'action_request_id' => $mediaReplacementAttempt->action_request_id,
+                    'status' => $mediaReplacementAttempt->status->value,
+                    'failure_reason' => $mediaReplacementAttempt->failure_reason,
+                    'scope' => $mediaReplacementAttempt->scope,
+                    'service' => $serviceConnection === null ? null : [
+                        'id' => $serviceConnection->id,
+                        'name' => $serviceConnection->name,
+                        'type' => $serviceConnection->type->value,
+                    ],
+                    'display_name' => $this->stringOrNull($target['display_name'] ?? null),
+                    'season_number' => is_int($target['season_number'] ?? null) ? $target['season_number'] : null,
+                    'episode_numbers' => array_values(array_filter(is_array($target['episode_numbers'] ?? null) ? $target['episode_numbers'] : [], is_int(...))),
+                    'timeline' => [
+                        'created_at' => $mediaReplacementAttempt->created_at?->toIso8601String(),
+                        'started_at' => $mediaReplacementAttempt->started_at?->toIso8601String(),
+                        'grab_attempted_at' => $mediaReplacementAttempt->grab_attempted_at?->toIso8601String(),
+                        'grab_accepted_at' => $mediaReplacementAttempt->grab_accepted_at?->toIso8601String(),
+                        'cleanup_completed_at' => $mediaReplacementAttempt->cleanup_completed_at?->toIso8601String(),
+                        'completed_at' => $mediaReplacementAttempt->completed_at?->toIso8601String(),
+                    ],
+                    'download_id' => $downloadId,
+                    'target' => $target,
+                    'candidate' => $this->arrayOrEmpty($mediaReplacementAttempt->candidate),
+                    'verification' => $mediaReplacementAttempt->verification,
+                    'required_languages' => $this->stringList($mediaReplacementAttempt->required_languages),
+                    'monitoring' => [
+                        'was_monitored' => $mediaReplacementAttempt->was_monitored,
+                        'monitoring_suspended' => $mediaReplacementAttempt->monitoring_suspended,
+                    ],
+                    'acknowledged' => $mediaReplacementAttempt->acknowledged_at === null ? null : [
+                        'at' => $mediaReplacementAttempt->acknowledged_at->toIso8601String(),
+                        'by_name' => $mediaReplacementAttempt->acknowledgedBy?->name,
+                    ],
+                    'action_request' => [
+                        'id' => $mediaReplacementAttempt->action_request_id,
+                        'status' => $mediaReplacementAttempt->actionRequest->status->value,
+                    ],
+                    'links' => [
+                        'media' => $this->mediaLink($target, $serviceConnection),
+                        'action_request' => route('actions.requests.index', ['request' => $mediaReplacementAttempt->action_request_id]),
+                        'grab_queue' => $downloadId === null ? null : route('media.library.activity.queue'),
+                    ],
+                    'can' => $this->abilities($mediaReplacementAttempt),
+                ];
+            }, on: MediaReplacementAttemptChanged::class, channel: LiveChannels::mediaReplacementAttempt($mediaReplacementAttempt->id)),
         ]);
     }
 

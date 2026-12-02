@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Events;
 
+use App\Broadcasting\LiveChannels;
 use App\Models\EmbyActivity;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -21,7 +22,7 @@ class EmbyPlaybackUpdated implements ShouldBroadcast
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel('emby.activity');
+        return LiveChannels::embyActivity();
     }
 
     public function broadcastAs(): string

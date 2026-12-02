@@ -151,7 +151,8 @@ const {
     initial: props.recentActivity,
     cap: 10,
     // A restored connection re-reads the rows; the watcher below reseeds.
-    refresh: () => router.reload({ only: ['recentActivity'] }),
+    refresh: (done) =>
+        router.reload({ only: ['recentActivity'], onFinish: done }),
 });
 
 watch(
