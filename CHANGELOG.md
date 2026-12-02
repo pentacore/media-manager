@@ -1,3 +1,21 @@
+# [1.65.0](https://github.com/pentacore/media-manager/compare/v1.64.0...v1.65.0) (2026-12-02)
+
+### Bug Fixes
+
+* **realtime:** final review fixes for live props minors ([37649c3](https://github.com/pentacore/media-manager/commit/37649c36fb5ac38694a3475af59a7633d1d14520))
+* **realtime:** keep rows that arrive while a reconnect reload is in flight ([35eb9ee](https://github.com/pentacore/media-manager/commit/35eb9ee41d5b390cd54272c7de5e7f8deaed09af))
+* **realtime:** keep the reconnect buffer across overlapping reloads ([6107a70](https://github.com/pentacore/media-manager/commit/6107a70a3d86f1d05f18fe9e58120956ae7f4ce4))
+* **series:** keep deferred episodes through the deep-link cleanup ([c51083e](https://github.com/pentacore/media-manager/commit/c51083eb41ee67dfede4cdbf5fa2d18a34166b67))
+
+### Features
+
+* **emby:** now playing sessions as a live prop ([e88f7b3](https://github.com/pentacore/media-manager/commit/e88f7b33b1a4efc6bb1e2ee95608fadc858c5e24))
+* **realtime:** show a notice when a paused list missed a reconnect ([a6eb7d0](https://github.com/pentacore/media-manager/commit/a6eb7d04fcb55cc85988d23d7c162066d75370c9))
+
+### Performance Improvements
+
+* **admin:** skip eager props on live reloads ([6971316](https://github.com/pentacore/media-manager/commit/697131655e9b45d07acaa717f931824226867a6f))
+
 # [1.64.0](https://github.com/pentacore/media-manager/compare/v1.63.2...v1.64.0) (2026-11-29)
 
 ### Bug Fixes
