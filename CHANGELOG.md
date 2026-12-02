@@ -1,3 +1,9 @@
+## [1.65.1](https://github.com/pentacore/media-manager/compare/v1.65.0...v1.65.1) (2026-12-02)
+
+### Bug Fixes
+
+* **tests:** match Playwright 1.65 servers in the orphan reaper ([e18004c](https://github.com/pentacore/media-manager/commit/e18004c4897fa0b8d2c9d5d2f682183af85af7fa))
+
 # [1.65.0](https://github.com/pentacore/media-manager/compare/v1.64.0...v1.65.0) (2026-12-02)
 
 ### Bug Fixes
