@@ -14,7 +14,6 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
 
 /**
  * Fired whenever an attempt row changes state (executor, tracker, reconcile
@@ -22,8 +21,6 @@ use Pentacore\Typefinder\Attributes\TypefinderBroadcast;
  * listener and broadcast to admins so the attempts pages, the sidebar badge
  * and the Action Queue refresh without polling.
  */
-// Only the primary channel: the attribute takes one channel (https://github.com/pentacore/Laravel-Typefinder/issues/251).
-#[TypefinderBroadcast(channel: 'admin.media-replacement', channelType: 'private')]
 final class MediaReplacementAttemptChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;
