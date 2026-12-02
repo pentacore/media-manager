@@ -2,32 +2,33 @@
 
 What is still open, as of v1.62.2 (2026-11-23). Every item lands as its own pull
 request. Finished items are removed here in the same pull request that finishes
-them. New follow-ups from reviews are added here.
+them. New follow-ups from reviews are added here. Each item has a GitHub issue
+with size, status and area labels; open and close them together with the item.
 
 Markers: **decision** means the owner chooses first. **brainstorm** means a design
 discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Decisions
 
-- **Email for every notification** (decision): only "Service update available" and
+- **Email for every notification** (decision) ([#535](https://github.com/pentacore/media-manager/issues/535)): only "Service update available" and
   "Scheduled benchmark alerts" have a mail template, so Notification Preferences
   shows Email disabled for the others. Should each of them get one?
 
 ## Brainstorms
 
-- **AI runs and an MCP server** (brainstorm): the draft design covers AI runs, an
+- **AI runs and an MCP server** (brainstorm) ([#536](https://github.com/pentacore/media-manager/issues/536)): the draft design covers AI runs, an
   MCP foundation and AI management tools.
 - **AI features** (brainstorm):
-    - `SearchMediaReleasesTool` should reach Whisparr.
-    - Short-circuit a stuck download that is all samples.
-    - A multi-download stuck-import verdict.
+    - `SearchMediaReleasesTool` should reach Whisparr ([#537](https://github.com/pentacore/media-manager/issues/537)).
+    - Short-circuit a stuck download that is all samples ([#538](https://github.com/pentacore/media-manager/issues/538)).
+    - A multi-download stuck-import verdict ([#539](https://github.com/pentacore/media-manager/issues/539)).
 - **Platform extras** (brainstorm):
-    - PWA on iOS (Home Screen install prompt).
-    - Onboarding.
-    - Settings backup.
-    - Keyboard shortcuts.
-    - Resend a failed invite.
-- **Host monitoring, later phases** (brainstorm): AI diagnosis and intrusion
+    - PWA on iOS (Home Screen install prompt) ([#540](https://github.com/pentacore/media-manager/issues/540)).
+    - Onboarding ([#541](https://github.com/pentacore/media-manager/issues/541)).
+    - Settings backup ([#542](https://github.com/pentacore/media-manager/issues/542)).
+    - Keyboard shortcuts ([#543](https://github.com/pentacore/media-manager/issues/543)).
+    - Resend a failed invite ([#544](https://github.com/pentacore/media-manager/issues/544)).
+- **Host monitoring, later phases** (brainstorm) ([#545](https://github.com/pentacore/media-manager/issues/545)): AI diagnosis and intrusion
   baselines (including restart-loop detection), then actions, then reflexes, then
   Dockhand events.
 
@@ -36,21 +37,22 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 - **Live props minors**, from the reviews of the live props pull requests.
     - Live props reload at most once a second (the old reload waited 1.5 s); if
       webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
-      APIs too often, pass a longer throttle on those props.
+      APIs too often, pass a longer throttle on those props ([#546](https://github.com/pentacore/media-manager/issues/546)).
     - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
       `router.replace` that starts between a server response's `beforeUpdate`
-      and its commit drops that response. `useResponseSettled` works around it.
+      and its commit drops that response. `useResponseSettled` works around it ([#547](https://github.com/pentacore/media-manager/issues/547)).
 - **Frontend unit test minors**, from the review of the frontend unit tests pull
   request.
     - The `liveTransport.test.ts` `console.warn` assertions count calls but don't
-      check the message.
-    - `useChatStream`'s `!response.body` guard on an ok response has no test.
+      check the message ([#548](https://github.com/pentacore/media-manager/issues/548)).
+    - `useChatStream`'s `!response.body` guard on an ok response has no test
+      ([#549](https://github.com/pentacore/media-manager/issues/549)).
 - **AI routing minors**, from the review of each AI routing pull request.
     - Agreement and gate charts:
         - Agreement "All" window: verdicts are read in chunks now, so memory is
           bounded, but the time still grows with retention. Aggregate in SQL if
-          it gets slow.
-- **AI batch requests (shelved 2026-11-24).** Provider batch APIs (about 50% off,
+          it gets slow ([#550](https://github.com/pentacore/media-manager/issues/550)).
+- **AI batch requests (shelved 2026-11-24)** ([#551](https://github.com/pentacore/media-manager/issues/551)). Provider batch APIs (about 50% off,
   results within 24 h) don't pay off yet: AI spend has been about $1/month since
   October, so batching everything that can wait saves at most about $0.50/month.
   The price refresh is a poor fit anyway (a 40-step tool loop inside a 255 s time
@@ -58,10 +60,10 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   batch, but tool-loop agents (`DecisionAgent`, benchmark cases) need the step loop
   rebuilt, and OpenRouter has no batch API. Revisit if benchmarks or webhook
   decisions start costing real money, or once laravel/ai supports batch requests.
-- **Drop `NamespacedToolSearchOpenAiGateway`** once a laravel/ai release ships
+- **Drop `NamespacedToolSearchOpenAiGateway`** ([#552](https://github.com/pentacore/media-manager/issues/552)) once a laravel/ai release ships
   [laravel/ai#1259](https://github.com/laravel/ai/pull/1259) (deferred tools in a
   namespace), along with its registration in `AIServiceProvider`.
-- **Drop `LegacyStuckImportCall`** once no AI tool invocation recorded before
+- **Drop `LegacyStuckImportCall`** ([#553](https://github.com/pentacore/media-manager/issues/553)) once no AI tool invocation recorded before
   2026-10-16 is left (they are kept up to 90 days, so mid-January 2027): it
   rewrites those old single `download_id` `InspectStuckImportTool` calls when a
   benchmark case is drafted from them. The fixture migration keeps its own copy.
@@ -72,22 +74,22 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
       and need no rerun. Watch-history rows that `emby:backfill-history` wrote
       before it moved `LastPlayedDate` onto the app clock also sit one offset
       off: re-run `emby:backfill-history` first (it rewrites the same rows), then
-      `statistics:backfill`.
+      `statistics:backfill` ([#554](https://github.com/pentacore/media-manager/issues/554)).
 
 ## Held dependency updates
 
-- **vue-tsc**: held at 3.3.11. 3.3.12 to 3.3.14 break `types:check`
+- **vue-tsc** ([#555](https://github.com/pentacore/media-manager/issues/555)): held at 3.3.11. 3.3.12 to 3.3.14 break `types:check`
   (vuejs/language-tools#6240). Lift the hold when a release includes #6297.
-- **TypeScript 7**: lift when vue-tsc (or its successor) checks `.vue` files on
+- **TypeScript 7** ([#556](https://github.com/pentacore/media-manager/issues/556)): lift when vue-tsc (or its successor) checks `.vue` files on
   TypeScript 7. vue-tsc runs `typescript/lib/tsc`, which 7 no longer ships
   (vuejs/language-tools#6167).
-- **Vite+**: Dependabot ignores `vite-plus` and `vite`. Bump `vite-plus`, the
+- **Vite+** ([#557](https://github.com/pentacore/media-manager/issues/557)): Dependabot ignores `vite-plus` and `vite`. Bump `vite-plus`, the
   `vite` alias in `package.json` and the `vite` override in `pnpm-workspace.yaml`
   to the same release by hand (the release's `vite` dependency names the
   `@voidzero-dev/vite-plus-core` version).
-- **pest-plugin-browser**: a long `script()` waits for the 30 s timeout
+- **pest-plugin-browser** ([#558](https://github.com/pentacore/media-manager/issues/558)): a long `script()` waits for the 30 s timeout
   (pestphp/pest#1852). Bump and recheck when a fixed release lands.
-- **PHP 8.6**: move to it once it reaches general availability.
+- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): move to it once it reaches general availability.
 
 ## Maybe in the future
 
@@ -99,7 +101,7 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   counterpart, 2FA and passkeys, and a typed-frontend replacement for Wayfinder
   and Typefinder.
 - **Jev picks the chat model and reasoning tier per message** (parked
-  2026-12-02): a Jev score question in `ChatToolRouter`'s existing call would
+  2026-12-02) ([#560](https://github.com/pentacore/media-manager/issues/560)): a Jev score question in `ChatToolRouter`'s existing call would
   choose the Chat tier from how hard a message is. Nothing in chat needs it
   today: AI spend is about $1/month, hard answers are not falling short, and
   chat has no answer-quality signal to tell whether routing helped. Revisit if
