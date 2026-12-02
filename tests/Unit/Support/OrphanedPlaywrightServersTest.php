@@ -28,8 +28,18 @@ function orphanedPlaywrightParent(int $pid): ?int
 
 function orphanedPlaywrightCommand(string $marker): string
 {
-    return sprintf('exec -a "node ./node_modules/.bin/playwright run-server --mode launchServer %s" sleep 300', $marker);
+    return sprintf('exec -a "node ./node_modules/.pnpm/playwright@1.65.1/node_modules/playwright/cli.js run-server --mode launchServer %s" sleep 300', $marker);
 }
+
+test('the pattern matches Playwright server command lines', function (string $command, bool $matches): void {
+    // pkill reads the pattern as an ERE; this one is also valid PCRE.
+    expect(preg_match('~'.OrphanedPlaywrightServers::PATTERN.'~', $command))->toBe($matches ? 1 : 0);
+})->with([
+    'before Playwright 1.65' => ['node ./node_modules/.bin/playwright run-server --host 127.0.0.1 --port 9000 --mode launchServer', true],
+    'Playwright 1.65 and later' => ['node /var/www/html/.claude/worktrees/demo/node_modules/.bin/../.pnpm/playwright@1.65.1/node_modules/playwright/cli.js run-server --host 127.0.0.1 --port 9000 --mode launchServer', true],
+    'other Playwright commands' => ['node ./node_modules/playwright/cli.js install chromium', false],
+    'other cli.js servers' => ['node ./node_modules/vite/cli.js run-server', false],
+]);
 
 test('only Playwright servers whose test run is gone are stopped', function (): void {
     if (PHP_OS_FAMILY !== 'Linux') {
