@@ -1,3 +1,14 @@
+# [1.66.0](https://github.com/pentacore/media-manager/compare/v1.65.2...v1.66.0) (2026-12-02)
+
+### Bug Fixes
+
+* **inertia:** hold client replaces per visit while a response applies ([6aadfbd](https://github.com/pentacore/media-manager/commit/6aadfbd49e1d9470ec9abce4f3637e098d5adf13))
+* **realtime:** close a stuck reconnect buffer and stop watch history rollbacks ([2e47021](https://github.com/pentacore/media-manager/commit/2e470219ca39fbefafec5144366979f94d79c2c4))
+
+### Features
+
+* **types:** generate Echo payload types with Typefinder broadcasting ([3c4b40a](https://github.com/pentacore/media-manager/commit/3c4b40a7a123c892cdaabfd11ebc03d019c60f2a)), closes [pentacore/Laravel-Typefinder#251](https://github.com/pentacore/Laravel-Typefinder/issues/251)
+
 ## [1.65.2](https://github.com/pentacore/media-manager/compare/v1.65.1...v1.65.2) (2026-12-02)
 
 ## [1.65.1](https://github.com/pentacore/media-manager/compare/v1.65.0...v1.65.1) (2026-12-02)
