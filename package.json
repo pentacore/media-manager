@@ -10,7 +10,9 @@
         "dev": "vp dev",
         "check": "vp check",
         "check:fix": "vp check --fix",
-        "types:check": "vue-tsc --noEmit"
+        "types:check": "vue-tsc --noEmit",
+        "test:js": "SKIP_TYPE_GENERATION=1 vp test run",
+        "test:js:watch": "SKIP_TYPE_GENERATION=1 vp test watch"
     },
     "devDependencies": {
         "@laravel/multiplex": "^0.4.5",
@@ -22,8 +24,10 @@
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^26.6.6",
         "@vitejs/plugin-vue": "^6.0.11",
+        "@vue/test-utils": "^2.6.0",
         "chokidar": "^6.0.0",
         "concurrently": "^10.0.7",
+        "jsdom": "^31.0.1",
         "playwright": "^1.65.1",
         "semantic-release": "^26.0.1",
         "typescript": "^6.0.3",
