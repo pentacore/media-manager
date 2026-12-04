@@ -386,6 +386,8 @@ test('the index reports no unpriced models when no hard cap is set', function ()
 
 test('admin can route chat, titles, sub-agents and the price refresh through OpenRouter', function (): void {
     config()->set('ai.providers.openrouter.key', 'sk-or-test');
+    // laravel/ai's default cheapest model moves between releases; pin it.
+    config()->set('ai.providers.openrouter.models.text.cheapest', 'anthropic/claude-haiku-4.5');
     AiModelPrice::factory()->create(['provider' => 'openrouter', 'model' => 'anthropic/claude-sonnet-5']);
     AiModelPrice::factory()->create(['provider' => 'openrouter', 'model' => 'anthropic/claude-haiku-4.5']);
     AiModelPrice::factory()->create(['provider' => 'openrouter', 'model' => 'x-ai/grok-4']);

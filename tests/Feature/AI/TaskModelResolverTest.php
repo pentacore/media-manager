@@ -177,6 +177,8 @@ test('a task row with its own provider and model runs on that pair', function (A
 
 test('the auto title model resolves to the title provider cheapest model', function (): void {
     config()->set('ai.providers.openrouter.key', 'sk-or-test');
+    // laravel/ai's default cheapest model moves between releases; pin it.
+    config()->set('ai.providers.openrouter.models.text.cheapest', 'anthropic/claude-haiku-4.5');
     AiTaskModel::factory()->task(AiTask::Title)->selecting('openrouter', 'auto')->create();
 
     $modelSelection = resolver()->resolve(AiTask::Title)->modelSelection();
@@ -237,6 +239,8 @@ test('configured selections list every tier that names a model, one-based, leavi
 
 test('configured selections resolve a tier like a run would', function (): void {
     config()->set('ai.providers.openrouter.key', 'sk-or-test');
+    // laravel/ai's default cheapest model moves between releases; pin it.
+    config()->set('ai.providers.openrouter.models.text.cheapest', 'anthropic/claude-haiku-4.5');
     AiTaskModel::factory()->task(AiTask::Title)->selecting('openrouter', 'auto')->position(0)->create();
     AiTaskModel::factory()->task(AiTask::Title)->state(['model' => 'gpt-no-provider'])->position(1)->create();
 
