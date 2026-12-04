@@ -58,6 +58,10 @@ updates:
       # only bumps one of the three. Bump them together by hand.
       - dependency-name: vite-plus
       - dependency-name: vite
+      # Vite+ refuses to start Vitest when the coverage provider's version
+      # differs from the Vitest it bundles, so @vitest/coverage-v8 is pinned
+      # to that version and bumped with vite-plus.
+      - dependency-name: '@vitest/coverage-v8'
 
   - package-ecosystem: github-actions
     directory: /
