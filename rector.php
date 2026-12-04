@@ -6,6 +6,7 @@ use Pentacore\Typefinder\Rector\SyncSharedPropsShapeRector;
 use Pentacore\Typefinder\Rector\TypefinderSetList;
 use Rector\CodingStyle\Rector\Use_\SeparateMultiUseImportsRector;
 use Rector\Config\RectorConfig;
+use Rector\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
 use Rector\DeadCode\Rector\Property\RemoveDefaultValueFromAssignedPropertyRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
@@ -28,8 +29,6 @@ return RectorConfig::configure()
         typeDeclarations: true,
         typeDeclarationDocblocks: true,
         privatization: true,
-        instanceOf: true,
-        earlyReturn: true,
         carbon: true,
         rectorPreset: true,
         phpunitCodeQuality: true,
@@ -104,6 +103,11 @@ return RectorConfig::configure()
         ],
         RemoveDefaultValueFromAssignedPropertyRector::class => [
             __DIR__.'/app/Jobs/ClearSeerrRequests.php',
+        ],
+        // A data migration that can't be undone keeps an empty down() whose
+        // docblock says why; Rector 2.9 removes documented empty methods too.
+        RemoveEmptyClassMethodRector::class => [
+            __DIR__.'/database/migrations',
         ],
         // Splitting a grouped trait `use` drops its `insteadof` block, which
         // structured sub-agents need to resolve the stream() collision with Promptable.

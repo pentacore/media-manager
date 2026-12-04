@@ -397,6 +397,8 @@ test('an event scope without rows following the decision default list names Deci
 function tierAutoTitleList(?int $percent): void
 {
     config()->set('ai.providers.openrouter.key', 'sk-or-test');
+    // laravel/ai's default cheapest model moves between releases; pin it.
+    config()->set('ai.providers.openrouter.models.text.cheapest', 'anthropic/claude-haiku-4.5');
     AiTaskModel::factory()->task(AiTask::Title)->selecting('openrouter', 'auto')->conditions($percent)->create();
     AiTaskModel::factory()->task(AiTask::Title)->position(1)->selecting('anthropic', 'claude-haiku-4-5')->create();
 }
