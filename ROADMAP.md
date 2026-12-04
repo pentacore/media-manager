@@ -80,7 +80,9 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 - **Vite+** ([#557](https://github.com/pentacore/media-manager/issues/557)): Dependabot ignores `vite-plus` and `vite`. Bump `vite-plus`, the
   `vite` alias in `package.json` and the `vite` override in `pnpm-workspace.yaml`
   to the same release by hand (the release's `vite` dependency names the
-  `@voidzero-dev/vite-plus-core` version).
+  `@voidzero-dev/vite-plus-core` version). Dependabot ignores
+  `@vitest/coverage-v8` too: pin it to the Vitest version that release bundles,
+  or Vite+ refuses to run the tests.
 - **pest-plugin-browser** ([#558](https://github.com/pentacore/media-manager/issues/558)): a long `script()` waits for the 30 s timeout
   (pestphp/pest#1852). Bump and recheck when a fixed release lands.
 - **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): move to it once it reaches general availability.
