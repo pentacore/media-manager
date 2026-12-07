@@ -1,3 +1,5 @@
+## [1.66.5](https://github.com/pentacore/media-manager/compare/v1.66.4...v1.66.5) (2026-12-07)
+
 ## [1.66.4](https://github.com/pentacore/media-manager/compare/v1.66.3...v1.66.4) (2026-12-07)
 
 ### Bug Fixes
