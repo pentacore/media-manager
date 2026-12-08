@@ -85,7 +85,11 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   or Vite+ refuses to run the tests.
 - **pest-plugin-browser** ([#558](https://github.com/pentacore/media-manager/issues/558)): a long `script()` waits for the 30 s timeout
   (pestphp/pest#1852). Bump and recheck when a fixed release lands.
-- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): move to it once it reaches general availability.
+- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): released 2026-11-19, but phpredis 6.3.0 does not
+  compile against it and the production image builds phpredis from PECL. Move
+  once phpredis 6.4.0 is stable, and pin the production image to it. Sail drops
+  `php8.6-swoole` (not packaged yet; Octane runs on FrankenPHP). The issue lists
+  every file the move touches.
 
 ## Maybe in the future
 
