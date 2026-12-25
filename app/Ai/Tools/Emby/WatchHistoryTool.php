@@ -16,7 +16,7 @@ class WatchHistoryTool extends BaseTool
 {
     public function description(): Stringable|string
     {
-        return 'Get recent Emby watch history (action=played) within the look-back window.';
+        return 'Get recent Emby watch history within the look-back window, one entry per play session. `action` is played (still playing), stopped (not finished) or finished.';
     }
 
     public function risk(): Risk
@@ -34,7 +34,7 @@ class WatchHistoryTool extends BaseTool
         $limit = clamp((int) ($args['limit'] ?? 50), 1, 100);
 
         $entries = EmbyActivity::with('embyUserLink:id,emby_username')
-            ->where('action', 'played')
+            ->whereRaw(EmbyActivity::PLAY_SQL)
             ->where('created_at', '>=', now()->subDays($sinceDays))
             ->latest()
             ->limit($limit)
@@ -43,6 +43,7 @@ class WatchHistoryTool extends BaseTool
                 'id' => $embyActivity->id,
                 'media_type' => $embyActivity->media_type,
                 'media_title' => $embyActivity->media_title,
+                'action' => $embyActivity->action,
                 'series_title' => $embyActivity->series_title,
                 'emby_username' => $embyActivity->embyUserLink->emby_username,
                 'created_at' => $embyActivity->created_at?->toISOString(),

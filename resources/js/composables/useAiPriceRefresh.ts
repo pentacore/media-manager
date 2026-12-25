@@ -51,6 +51,13 @@ export function useAiPriceRefresh(
             {
                 preserveScroll: true,
                 preserveState: true,
+                // The job was not queued, so no broadcast will end the state.
+                onHttpException: () => {
+                    refreshing.value = false;
+                },
+                onNetworkError: () => {
+                    refreshing.value = false;
+                },
             },
         );
     }

@@ -181,12 +181,13 @@ it('orders a breakdown by count descending', function (): void {
 it('lists top played titles from live emby activity', function (): void {
     EmbyActivity::factory()->count(3)->create(['action' => 'played', 'media_title' => 'The Matrix', 'series_title' => null, 'media_type' => 'movie', 'created_at' => CarbonImmutable::now()->subDay()]);
     EmbyActivity::factory()->create(['action' => 'played', 'media_title' => 'Pilot', 'series_title' => 'Severance', 'media_type' => 'episode', 'created_at' => CarbonImmutable::now()->subDay()]);
-    // Non-played actions are excluded.
-    EmbyActivity::factory()->create(['action' => 'stopped', 'media_title' => 'The Matrix', 'media_type' => 'movie', 'created_at' => CarbonImmutable::now()->subDay()]);
+    // A session that ended is a play too; marking an item as watched is not.
+    EmbyActivity::factory()->create(['action' => 'stopped', 'media_title' => 'The Matrix', 'series_title' => null, 'media_type' => 'movie', 'created_at' => CarbonImmutable::now()->subDay()]);
+    EmbyActivity::factory()->create(['action' => 'finished', 'play_session_id' => 'sessionless:2026-07-06', 'media_title' => 'The Matrix', 'series_title' => null, 'media_type' => 'movie', 'created_at' => CarbonImmutable::now()->subDay()]);
 
     $titles = $this->repo->topTitles(TimeWindow::Last7d);
 
-    expect($titles[0])->toBe(['title' => 'The Matrix', 'media_type' => 'movie', 'plays' => 3])
+    expect($titles[0])->toBe(['title' => 'The Matrix', 'media_type' => 'movie', 'plays' => 4])
         ->and($titles[1]['title'])->toBe('Severance')
         ->and($titles[1]['plays'])->toBe(1);
 });
@@ -217,7 +218,7 @@ it('builds a watch leaderboard with display names', function (): void {
 it('builds a 7x24 watch heatmap in the app timezone', function (): void {
     // 2026-07-06 is a Monday (ISO weekday 1). 14:00 UTC == 14 in a UTC app.
     EmbyActivity::factory()->count(2)->create(['action' => 'played', 'created_at' => CarbonImmutable::parse('2026-07-06 14:30:00', 'UTC')]);
-    EmbyActivity::factory()->create(['action' => 'stopped', 'created_at' => CarbonImmutable::parse('2026-07-06 14:30:00', 'UTC')]);
+    EmbyActivity::factory()->create(['action' => 'finished', 'play_session_id' => 'sessionless:2026-07-06', 'created_at' => CarbonImmutable::parse('2026-07-06 14:30:00', 'UTC')]);
 
     $heatmap = $this->repo->watchHeatmap(TimeWindow::Last7d);
 

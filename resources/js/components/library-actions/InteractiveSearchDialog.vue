@@ -64,6 +64,8 @@ const grabbing = ref<string | null>(null);
 const sortKey = ref<SortKey>('size');
 const sortDescending = ref(true);
 let requestSeq = 0;
+/** Bumped per open and close: a grab may outlive the dialog it started in. */
+let dialogSession = 0;
 let slowTimer: ReturnType<typeof setTimeout> | null = null;
 
 function query(): ReleaseSearchRequestQuery {
@@ -170,6 +172,7 @@ async function grab(row: ReleaseRow): Promise<void> {
         return;
     }
 
+    const session = dialogSession;
     grabbing.value = row.key;
     errorMessage.value = null;
 
@@ -199,14 +202,25 @@ async function grab(row: ReleaseRow): Promise<void> {
                   }
                 : undefined,
         );
-        emit('update:open', false);
+
+        if (session === dialogSession) {
+            emit('update:open', false);
+        }
     } catch (error) {
-        errorMessage.value =
+        const message =
             error instanceof Error
                 ? error.message
                 : 'Could not grab this release.';
+
+        if (session === dialogSession) {
+            errorMessage.value = message;
+        } else {
+            toast.error(message);
+        }
     } finally {
-        grabbing.value = null;
+        if (session === dialogSession) {
+            grabbing.value = null;
+        }
     }
 }
 
@@ -226,6 +240,7 @@ watch(
     () => props.open,
     (isOpen) => {
         requestSeq++;
+        dialogSession++;
         stopSlowTimer();
         releases.value = [];
         errorMessage.value = null;

@@ -187,3 +187,13 @@ test('a short description is stored unchanged', function (): void {
 
     expect($activityLog->fresh()->description)->toBe('Paused the SABnzbd queue.');
 });
+
+test('the export holds every row once when there are more than one chunk', function (): void {
+    $admin = User::factory()->admin()->create();
+    ActivityLog::factory()->count(620)->sequence(fn ($sequence): array => ['description' => sprintf('Row %04d', $sequence->index)])->create();
+
+    $csv = $this->actingAs($admin)->get(route('activity-log.export'))->assertOk()->streamedContent();
+
+    preg_match_all('/Row \d{4}/', $csv, $rows);
+    expect($rows[0])->toHaveCount(620)->and(array_unique($rows[0]))->toHaveCount(620);
+});

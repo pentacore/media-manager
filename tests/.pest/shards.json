@@ -99,6 +99,7 @@
         "Tests\\Browser\\PhoneJobsTouchTargetTest": 17.9626,
         "Tests\\Browser\\PoolBudgetFormatTest": 1.2005,
         "Tests\\Browser\\PrefetchTest": 10.5084,
+        "Tests\\Browser\\ProfileEmailChangeTest": 6.9,
         "Tests\\Browser\\ProwlarrGrabTest": 1.8849,
         "Tests\\Browser\\ProwlarrReleaseLinksTest": 1.1771,
         "Tests\\Browser\\RealtimeFlowsTest": 0.0696,

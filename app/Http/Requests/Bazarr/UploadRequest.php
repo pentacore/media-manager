@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Bazarr;
 
+use App\Rules\LanguageCode;
 use App\Settings\BazarrAutomationSettings;
 use Closure;
 use finfo;
@@ -41,7 +42,7 @@ final class UploadRequest extends FormRequest
             'media_type' => ['required', 'in:episode,movie'],
             'media_id' => ['required', 'integer', 'min:1'],
             'target_fingerprint' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
-            'language' => ['required', 'string', 'regex:/^[a-z]{2,3}(?:-[a-z0-9]+)?$/D'],
+            'language' => ['required', 'string', new LanguageCode],
             'forced' => ['required', 'boolean'],
             'hearing_impaired' => ['required', 'boolean'],
             'subtitle_file' => [

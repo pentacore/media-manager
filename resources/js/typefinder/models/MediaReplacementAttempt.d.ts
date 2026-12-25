@@ -32,10 +32,9 @@ export type MediaReplacementAttempt = {
   cleanup_completed_at: string | null;
   grab_attempted_at: string | null;
   acknowledged_at: string | null;
-  acknowledged_by: number | null;
+  acknowledged_by: number | User | null;
   action_request?: ActionRequest | null;
   service_connection?: ServiceConnection | null;
-  acknowledged_by?: User | null;
 };
 
 export type MediaReplacementAttemptCreate = {

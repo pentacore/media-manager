@@ -206,3 +206,14 @@ test('repo map covers every service type', function (): void {
             ->toHaveKey($serviceType->value, message: "no version-check repo for {$serviceType->value}");
     }
 });
+
+test('a build newer than the latest release is not an update', function (): void {
+    User::factory()->admin()->create();
+    $connection = ServiceConnection::factory()->sonarr()->create(['version' => '4.0.10.2544', 'latest_version' => null]);
+    Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v4.0.9.2244'])]);
+
+    app()->call([new FetchLatestServiceVersion($connection), 'handle']);
+
+    expect($connection->fresh()->updateAvailable())->toBeFalse();
+    Notification::assertNothingSent();
+});

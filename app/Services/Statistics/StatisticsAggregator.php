@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Statistics;
 
 use App\Enums\HealthStatus;
+use App\Models\EmbyActivity;
+use App\Services\AiUsage\ModelPriceLookup;
 use App\Settings\AppSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Recomputes stat_rollups buckets from the durable event tables. Windows
@@ -17,6 +21,12 @@ use Illuminate\Support\Facades\DB;
 class StatisticsAggregator
 {
     public const string WATERMARK_KEY = 'statistics.aggregate_watermark';
+
+    /**
+     * How far back a run looks for sessions and requests that changed after
+     * their own bucket was written.
+     */
+    private const int LATE_CHANGE_DAYS = 30;
 
     /**
      * Emby stores play position as ticks of 100 nanoseconds; 1e7 ticks = 1s.
@@ -54,7 +64,7 @@ class StatisticsAggregator
             + ai_usage_records.completion_tokens * COALESCE(ai_usage_records.output_per_mtok, ai_model_prices.output_per_mtok, 0)
             + ai_usage_records.cache_read_input_tokens * COALESCE(ai_usage_records.cache_read_per_mtok, ai_model_prices.cache_read_per_mtok, 0)
             + ai_usage_records.cache_write_input_tokens * COALESCE(ai_usage_records.cache_write_per_mtok, ai_model_prices.cache_write_per_mtok, 0)
-            + ai_usage_records.reasoning_tokens * COALESCE(ai_usage_records.reasoning_per_mtok, ai_model_prices.reasoning_per_mtok, 0)
+            + ai_usage_records.reasoning_tokens * '.ModelPriceLookup::REASONING_RATE_SQL.'
         ) / 1000000.0
     ';
 
@@ -73,10 +83,16 @@ class StatisticsAggregator
             return;
         }
 
-        $this->aggregateWatch($from, $to);
+        // Both are counted in the bucket they started in but keep changing: a
+        // session finishes, a request is approved. Pick the late ones up again.
+        $this->aggregateWatch($usingWatermark ? $this->earliestLateChange('emby_activities', $from) : $from, $to);
         $this->aggregateLibraryAdded($from, $to);
-        $this->aggregateActions($from, $to);
-        $this->aggregateAgentDecisions($from, $to);
+        // In a transaction, so the statistics page never reads a bucket between
+        // its old rows being dropped and the new ones being written.
+        DB::transaction(function () use ($from, $to, $usingWatermark): void {
+            $this->aggregateActions($usingWatermark ? $this->earliestLateChange('action_requests', $from) : $from, $to);
+            $this->aggregateAgentDecisions($from, $to);
+        });
         $this->aggregateAiUsage($from, $to);
         $this->aggregateServiceMetrics($from, $to);
 
@@ -94,13 +110,30 @@ class StatisticsAggregator
             : CarbonImmutable::now('UTC')->subDay();
     }
 
+    /**
+     * The hour of the oldest row that was created before $from but changed
+     * since, or $from when there is none.
+     */
+    private function earliestLateChange(string $table, CarbonImmutable $from): CarbonImmutable
+    {
+        $createdAt = DB::table($table)
+            ->where('updated_at', '>=', $this->wallClock($from))
+            ->where('created_at', '>=', $this->wallClock($from->subDays(self::LATE_CHANGE_DAYS)))
+            ->where('created_at', '<', $this->wallClock($from))
+            ->min('created_at');
+
+        return $createdAt === null
+            ? $from
+            : CarbonImmutable::parse((string) $createdAt, config()->string('app.timezone'))->utc()->startOfHour();
+    }
+
     private function aggregateWatch(CarbonImmutable $from, CarbonImmutable $to): void
     {
         foreach (['hour', 'day'] as $period) {
             [$lo, $hi] = $this->periodSpan($from, $to, $period);
 
             $plays = DB::table('emby_activities')
-                ->where('action', 'played')
+                ->whereRaw(EmbyActivity::PLAY_SQL)
                 ->where('created_at', '>=', $this->wallClock($lo))->where('created_at', '<', $this->wallClock($hi))
                 ->selectRaw('date_trunc(?, created_at AT TIME ZONE ?, ?) AS bucket, media_type, COUNT(*) AS count', $this->bucketBindings($period))
                 ->groupBy('bucket', 'media_type')
@@ -153,7 +186,7 @@ class StatisticsAggregator
             }
 
             $userPlays = DB::table('emby_activities')
-                ->where('action', 'played')
+                ->whereRaw(EmbyActivity::PLAY_SQL)
                 ->where('created_at', '>=', $this->wallClock($lo))->where('created_at', '<', $this->wallClock($hi))
                 ->selectRaw('date_trunc(?, created_at AT TIME ZONE ?, ?) AS bucket, emby_user_link_id, COUNT(*) AS count', $this->bucketBindings($period))
                 ->groupBy('bucket', 'emby_user_link_id')
@@ -169,6 +202,29 @@ class StatisticsAggregator
                 );
             }
         }
+    }
+
+    /**
+     * Drop the rows of every bucket about to be rewritten. A status is part of
+     * the rollup key, so a row that changed status would otherwise stay counted
+     * under the old one too. Buckets without any event left are kept: their
+     * events were pruned, and the rollup is what remains of them.
+     *
+     * @param  Collection<int, stdClass>  $rows
+     */
+    private function forgetBuckets(string $metric, string $period, Collection $rows): void
+    {
+        $buckets = $rows
+            ->map(fn (stdClass $row): string => $this->bucket($row->bucket)->toDateTimeString())
+            ->unique()
+            ->values()
+            ->all();
+
+        DB::table('stat_rollups')
+            ->where('metric', $metric)
+            ->where('period', $period)
+            ->whereIn('bucket', $buckets)
+            ->delete();
     }
 
     private function aggregateLibraryAdded(CarbonImmutable $from, CarbonImmutable $to): void
@@ -208,6 +264,8 @@ class StatisticsAggregator
                 ->groupBy('bucket', 'status', 'type', 'origin')
                 ->get();
 
+            $this->forgetBuckets('actions.by_status', $period, $rows);
+
             foreach ($rows as $row) {
                 $this->statsRecorder->put(
                     'actions.by_status',
@@ -230,6 +288,8 @@ class StatisticsAggregator
                 ->selectRaw('date_trunc(?, created_at AT TIME ZONE ?, ?) AS bucket, status, service, COUNT(*) AS count, COALESCE(SUM(actions_count), 0) AS sum', $this->bucketBindings($period))
                 ->groupBy('bucket', 'status', 'service')
                 ->get();
+
+            $this->forgetBuckets('agent.decisions', $period, $rows);
 
             foreach ($rows as $row) {
                 $this->statsRecorder->put(

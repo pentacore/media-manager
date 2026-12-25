@@ -114,6 +114,7 @@ class FreePoolAccounting
                     'output' => (float) $price->output_per_mtok,
                     'cache_read' => (float) $price->cache_read_per_mtok,
                     'cache_write' => (float) $price->cache_write_per_mtok,
+                    'reasoning' => ModelPriceLookup::reasoningRate((float) $price->reasoning_per_mtok, (float) $price->output_per_mtok),
                 ];
             }
 
@@ -127,7 +128,7 @@ class FreePoolAccounting
                 continue;
             }
 
-            /** @var Collection<array-key, Collection<int, object{provider: string, base_model: string, bucket: string, used_input: int|string, used_output: int|string, window_input: int|string, window_cache_read: int|string, window_cache_write: int|string, window_output: int|string}>> $buckets */
+            /** @var Collection<array-key, Collection<int, object{provider: string, base_model: string, bucket: string, used_input: int|string, used_output: int|string, window_input: int|string, window_cache_read: int|string, window_cache_write: int|string, window_output: int|string, window_reasoning: int|string}>> $buckets */
             $buckets = $this->poolUsageRows($pool, $since, bucketed: true, kind: $kind, benchmark: $benchmark)
                 ->groupBy('bucket');
 
@@ -145,7 +146,7 @@ class FreePoolAccounting
 
                     foreach ($bucket as $row) {
                         $rate = $rates[$row->provider.'|'.$row->base_model];
-                        $discount += ($this->windowInputValue($row, $rate) + (int) $row->window_output * $rate['output'])
+                        $discount += ($this->windowInputValue($row, $rate) + $this->windowOutputValue($row, $rate))
                             * $forgivenRatio / 1_000_000.0;
                     }
 
@@ -162,7 +163,7 @@ class FreePoolAccounting
                 foreach ($bucket as $row) {
                     $rate = $rates[$row->provider.'|'.$row->base_model];
                     $discount += $this->windowInputValue($row, $rate) * $inputRatio / 1_000_000.0;
-                    $discount += (int) $row->window_output * $rate['output'] * $outputRatio / 1_000_000.0;
+                    $discount += $this->windowOutputValue($row, $rate) * $outputRatio / 1_000_000.0;
                 }
             }
         }
@@ -176,7 +177,7 @@ class FreePoolAccounting
      * cost prices them, so forgiveness never exceeds what was billed.
      *
      * @param  object{window_input: int|string, window_cache_read: int|string, window_cache_write: int|string}  $row
-     * @param  array{input: float, output: float, cache_read: float, cache_write: float}  $rate
+     * @param  array{input: float, output: float, cache_read: float, cache_write: float, reasoning: float}  $rate
      */
     private function windowInputValue(object $row, array $rate): float
     {
@@ -186,12 +187,43 @@ class FreePoolAccounting
     }
 
     /**
+     * USD value of a bucketed row's window-side output tokens, the output
+     * counterpart of windowInputValue().
+     *
+     * @param  object{window_output: int|string, window_reasoning: int|string}  $row
+     * @param  array{input: float, output: float, cache_read: float, cache_write: float, reasoning: float}  $rate
+     */
+    private function windowOutputValue(object $row, array $rate): float
+    {
+        return (int) $row->window_output * $rate['output']
+            + (int) $row->window_reasoning * $rate['reasoning'];
+    }
+
+    /**
+     * created_at is a zoneless timestamp holding the app-timezone wall clock
+     * Eloquent writes; the query builder binds a date without converting it.
+     */
+    private function wallClock(CarbonImmutable $instant): CarbonImmutable
+    {
+        return $instant->setTimezone(config()->string('app.timezone'));
+    }
+
+    /**
+     * @param  object{created_at: string}  $row
+     */
+    private function recordedAt(object $row): CarbonImmutable
+    {
+        return CarbonImmutable::parse($row->created_at, config()->string('app.timezone'));
+    }
+
+    /**
      * Input/output token sums for a pool's member models since $since (null
      * = no lower bound), grouped by (provider, base model[, period bucket]).
      * Base model = recorded model id with any trailing -YYYY-MM-DD suffix
      * stripped, so dated variants match their catalog row. Input-side sums
      * (used_input) include cached read/write tokens — cache hits still
-     * consume provider free-tier quota.
+     * consume provider free-tier quota. Output-side sums include reasoning
+     * tokens, which providers count and bill as output.
      *
      * Bucketed rows fetch from the START of the period containing $since —
      * not $since itself — so per-bucket caps are measured against the full
@@ -199,7 +231,7 @@ class FreePoolAccounting
      * rows at or after $since (and of $kind, when given), split per token
      * class so forgiveness can be valued at each class's own rate.
      *
-     * @return Collection<int, object{provider: string, base_model: string, bucket?: string, used_input: int|string, used_output: int|string, window_input?: int|string, window_cache_read?: int|string, window_cache_write?: int|string, window_output?: int|string}>
+     * @return Collection<int, object{provider: string, base_model: string, bucket?: string, used_input: int|string, used_output: int|string, window_input?: int|string, window_cache_read?: int|string, window_cache_write?: int|string, window_output?: int|string, window_reasoning?: int|string}>
      */
     private function poolUsageRows(AiFreeUsagePool $aiFreeUsagePool, ?CarbonImmutable $since, bool $bucketed = false, ?AiUsageKind $kind = null, ?bool $benchmark = null): Collection
     {
@@ -220,14 +252,15 @@ class FreePoolAccounting
             ai_usage_records.provider,
             regexp_replace(ai_usage_records.model, '".BaseModelName::SQL_REGEX."', '') AS base_model,
             COALESCE(SUM(ai_usage_records.prompt_tokens + ai_usage_records.cache_read_input_tokens + ai_usage_records.cache_write_input_tokens), 0) AS used_input,
-            COALESCE(SUM(ai_usage_records.completion_tokens), 0) AS used_output
+            COALESCE(SUM(ai_usage_records.completion_tokens + ai_usage_records.reasoning_tokens), 0) AS used_output
         "];
         $bindings = [];
 
         $groupBy = ['provider', 'base_model'];
 
         if ($bucketed) {
-            $selects[] = "date_trunc('".$aiFreeUsagePool->period->sqlDateTrunc()."', ai_usage_records.created_at) AS bucket";
+            // Free tiers reset on the UTC calendar.
+            $selects[] = "date_trunc('".$aiFreeUsagePool->period->sqlDateTrunc()."', ai_usage_records.created_at AT TIME ZONE ?, 'UTC') AS bucket";
             $groupBy[] = 'bucket';
 
             $windowConditions = [];
@@ -235,7 +268,7 @@ class FreePoolAccounting
 
             if ($since instanceof CarbonImmutable) {
                 $windowConditions[] = 'ai_usage_records.created_at >= ?';
-                $windowBindings[] = $since;
+                $windowBindings[] = $this->wallClock($since);
             }
 
             if ($kind instanceof AiUsageKind) {
@@ -256,18 +289,19 @@ class FreePoolAccounting
                 COALESCE(SUM(ai_usage_records.prompt_tokens)'.$windowFilter.', 0) AS window_input,
                 COALESCE(SUM(ai_usage_records.cache_read_input_tokens)'.$windowFilter.', 0) AS window_cache_read,
                 COALESCE(SUM(ai_usage_records.cache_write_input_tokens)'.$windowFilter.', 0) AS window_cache_write,
-                COALESCE(SUM(ai_usage_records.completion_tokens)'.$windowFilter.', 0) AS window_output
+                COALESCE(SUM(ai_usage_records.completion_tokens)'.$windowFilter.', 0) AS window_output,
+                COALESCE(SUM(ai_usage_records.reasoning_tokens)'.$windowFilter.', 0) AS window_reasoning
             ';
-            $bindings = [...$windowBindings, ...$windowBindings, ...$windowBindings, ...$windowBindings];
+            $bindings = [config()->string('app.timezone'), ...$windowBindings, ...$windowBindings, ...$windowBindings, ...$windowBindings, ...$windowBindings];
         }
 
         $fetchStart = $bucketed && $since instanceof CarbonImmutable
             ? $aiFreeUsagePool->period->periodStartAt($since)
             : $since;
 
-        /** @var Collection<int, object{provider: string, base_model: string, bucket?: string, used_input: int|string, used_output: int|string, window_input?: int|string, window_cache_read?: int|string, window_cache_write?: int|string, window_output?: int|string}> $rows */
+        /** @var Collection<int, object{provider: string, base_model: string, bucket?: string, used_input: int|string, used_output: int|string, window_input?: int|string, window_cache_read?: int|string, window_cache_write?: int|string, window_output?: int|string, window_reasoning?: int|string}> $rows */
         $rows = DB::table('ai_usage_records')
-            ->when($fetchStart instanceof CarbonImmutable, fn (Builder $builder) => $builder->where('ai_usage_records.created_at', '>=', $fetchStart))
+            ->when($fetchStart instanceof CarbonImmutable, fn (Builder $builder) => $builder->where('ai_usage_records.created_at', '>=', $this->wallClock($fetchStart)))
             ->whereIn('ai_usage_records.provider', $memberProviders)
             ->whereNotNull('ai_usage_records.model')
             ->selectRaw(implode(', ', $selects), $bindings)
@@ -288,7 +322,7 @@ class FreePoolAccounting
      * requests — matching the split branch's treatment of null caps. A $kind
      * limits which fitting requests convert to USD, not the replay itself.
      *
-     * @param  array<string, array{input: float, output: float, cache_read: float, cache_write: float}>  $rates
+     * @param  array<string, array{input: float, output: float, cache_read: float, cache_write: float, reasoning: float}>  $rates
      */
     private function fitOrPaidDiscount(AiFreeUsagePool $aiFreeUsagePool, array $rates, ?CarbonImmutable $since, ?AiUsageKind $kind = null, ?bool $benchmark = null): float
     {
@@ -307,7 +341,7 @@ class FreePoolAccounting
                 continue;
             }
 
-            if ($since instanceof CarbonImmutable && CarbonImmutable::parse((string) $row->created_at, 'UTC')->lessThan($since)) {
+            if ($since instanceof CarbonImmutable && $this->recordedAt($row)->lessThan($since)) {
                 continue;
             }
 
@@ -319,8 +353,11 @@ class FreePoolAccounting
                 + (int) $row->cache_read_input_tokens * $rate['cache_read']
                 + (int) $row->cache_write_input_tokens * $rate['cache_write'];
 
+            $outputValue = (int) $row->completion_tokens * $rate['output']
+                + (int) $row->reasoning_tokens * $rate['reasoning'];
+
             if ($aiFreeUsagePool->unified) {
-                $discount += ($inputValue + (int) $row->completion_tokens * $rate['output']) / 1_000_000.0;
+                $discount += ($inputValue + $outputValue) / 1_000_000.0;
 
                 continue;
             }
@@ -330,7 +367,7 @@ class FreePoolAccounting
             }
 
             if ($aiFreeUsagePool->free_output_tokens !== null) {
-                $discount += (int) $row->completion_tokens * $rate['output'] / 1_000_000.0;
+                $discount += $outputValue / 1_000_000.0;
             }
         }
 
@@ -363,7 +400,7 @@ class FreePoolAccounting
                 'used_output' => 0,
             ];
             $totals[$key]['used_input'] += (int) $row->prompt_tokens + (int) $row->cache_read_input_tokens + (int) $row->cache_write_input_tokens;
-            $totals[$key]['used_output'] += (int) $row->completion_tokens;
+            $totals[$key]['used_output'] += (int) $row->completion_tokens + (int) $row->reasoning_tokens;
         }
 
         /** @var Collection<int, object{provider: string, base_model: string, used_input: int, used_output: int}> $rows */
@@ -379,18 +416,18 @@ class FreePoolAccounting
      * quota untouched, so a later smaller request can still draw from it.
      * Unified pools require input + output to fit the shared budget
      * together; split pools require every capped dimension to fit its own.
-     * Input includes cached read/write tokens.
+     * Input includes cached read/write tokens, output includes reasoning.
      *
-     * @return Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string, fits: bool}>
+     * @return Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, reasoning_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string, fits: bool}>
      */
     private function replayFitOrPaid(AiFreeUsagePool $aiFreeUsagePool, ?CarbonImmutable $since): Collection
     {
         $remaining = [];
 
-        /** @var Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string, fits: bool}> $rows */
+        /** @var Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, reasoning_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string, fits: bool}> $rows */
         $rows = $this->poolUsageRecords($aiFreeUsagePool, $since)->map(function (object $row) use ($aiFreeUsagePool, &$remaining): object {
             $bucket = $aiFreeUsagePool->period
-                ->periodStartAt(CarbonImmutable::parse((string) $row->created_at, 'UTC'))
+                ->periodStartAt($this->recordedAt($row))
                 ->toIso8601String();
 
             $remaining[$bucket] ??= [
@@ -402,7 +439,7 @@ class FreePoolAccounting
             // Cache hits still consume provider free-tier quota, so cached
             // read/write tokens count toward the input side of the fit check.
             $input = (int) $row->prompt_tokens + (int) $row->cache_read_input_tokens + (int) $row->cache_write_input_tokens;
-            $output = (int) $row->completion_tokens;
+            $output = (int) $row->completion_tokens + (int) $row->reasoning_tokens;
 
             if ($aiFreeUsagePool->unified) {
                 $fits = $remaining[$bucket]['total'] >= $input + $output;
@@ -435,7 +472,7 @@ class FreePoolAccounting
      * order, fetched from the start of the period containing $since (null =
      * all history) so replays always see the bucket's full usage.
      *
-     * @return Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string}>
+     * @return Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, reasoning_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string}>
      */
     private function poolUsageRecords(AiFreeUsagePool $aiFreeUsagePool, ?CarbonImmutable $since): Collection
     {
@@ -456,9 +493,9 @@ class FreePoolAccounting
             ? $aiFreeUsagePool->period->periodStartAt($since)
             : null;
 
-        /** @var Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string}> $rows */
+        /** @var Collection<int, object{provider: string, base_model: string, kind: string, is_benchmark: bool, prompt_tokens: int|string, completion_tokens: int|string, reasoning_tokens: int|string, cache_read_input_tokens: int|string, cache_write_input_tokens: int|string, created_at: string}> $rows */
         $rows = DB::table('ai_usage_records')
-            ->when($fetchStart instanceof CarbonImmutable, fn (Builder $builder) => $builder->where('ai_usage_records.created_at', '>=', $fetchStart))
+            ->when($fetchStart instanceof CarbonImmutable, fn (Builder $builder) => $builder->where('ai_usage_records.created_at', '>=', $this->wallClock($fetchStart)))
             ->whereIn('ai_usage_records.provider', $memberProviders)
             ->whereNotNull('ai_usage_records.model')
             ->selectRaw("
@@ -468,6 +505,7 @@ class FreePoolAccounting
                 ai_usage_records.is_benchmark,
                 ai_usage_records.prompt_tokens,
                 ai_usage_records.completion_tokens,
+                ai_usage_records.reasoning_tokens,
                 ai_usage_records.cache_read_input_tokens,
                 ai_usage_records.cache_write_input_tokens,
                 ai_usage_records.created_at

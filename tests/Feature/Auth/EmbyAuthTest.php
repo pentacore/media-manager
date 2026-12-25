@@ -7,9 +7,11 @@ use App\Enums\UserRole;
 use App\Models\EmbyUserLink;
 use App\Models\ServiceConnection;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Mockery\MockInterface;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -23,6 +25,7 @@ beforeEach(function (): void {
 });
 
 test('emby login succeeds with valid credentials', function (): void {
+    Notification::fake();
     Http::fake([
         'emby.local:8096/Users/AuthenticateByName' => Http::response([
             'User' => [
@@ -45,7 +48,10 @@ test('emby login succeeds with valid credentials', function (): void {
     expect($user)->not->toBeNull();
     expect($user->name)->toBe('EmbyUser');
     expect($user->role)->toBe(UserRole::Admin); // first user
-    expect($user->email_verified_at)->not->toBeNull(); // Emby auth bypasses email verification
+    // Emby does not vouch for the typed address, so its owner has to confirm it.
+    expect($user->email_verified_at)->toBeNull();
+    Notification::assertSentTo($user, VerifyEmail::class);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
 
     expect(EmbyUserLink::where('user_id', $user->id)->where('emby_user_id', 'emby-user-123')->exists())->toBeTrue();
 });
@@ -348,6 +354,18 @@ test('first-time emby login creates the user through the bootstrap-role action',
     ])->assertRedirect(route('dashboard'));
 
     $user = User::query()->where('email', 'racer@example.com')->sole();
-    expect($user->email_verified_at)->not->toBeNull()
+    expect($user->email_verified_at)->toBeNull()
         ->and(EmbyUserLink::query()->where('user_id', $user->id)->where('emby_user_id', 'emby-user-900')->exists())->toBeTrue();
+});
+
+test('a first emby login still signs in when the verification email cannot be sent', function (): void {
+    Http::fake([
+        'emby.local:8096/Users/AuthenticateByName' => Http::response(['User' => ['Id' => 'emby-no-mail', 'Name' => 'NoMail'], 'AccessToken' => 'token']),
+    ]);
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('mail is down'));
+
+    $this->post(route('auth.emby'), ['username' => 'NoMail', 'password' => 'pw', 'email' => 'no-mail@example.com'])
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticated();
 });

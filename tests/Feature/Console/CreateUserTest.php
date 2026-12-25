@@ -67,3 +67,12 @@ test('defaults role to Member when invalid role given', function (): void {
 
     expect(User::firstWhere('email', 'carol@example.com')->role)->toBe(UserRole::Member);
 });
+
+test('stores the email in lowercase and refuses it in another case', function (): void {
+    $options = ['--name' => 'Alice', '--password' => 'CorrectHorseBatteryStaple', '--role' => 'member'];
+
+    $this->artisan('users:create', [...$options, '--email' => 'Alice@Example.com'])->assertSuccessful();
+    $this->artisan('users:create', [...$options, '--email' => 'ALICE@example.com'])->assertFailed();
+
+    expect(User::query()->sole()->email)->toBe('alice@example.com');
+});

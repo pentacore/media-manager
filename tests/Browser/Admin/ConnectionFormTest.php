@@ -137,7 +137,7 @@ test('a failed connection test says so', function (): void {
         ->assertNoSmoke()
         ->fill('api_key', 'test')
         ->click('[data-connection-test]')
-        ->assertSeeIn('[data-connection-test-result]', 'Connection failed.');
+        ->assertSeeIn('[data-connection-test-result]', 'Connection failed: ');
 });
 
 test('a generated webhook token can be revealed and is saved', function (): void {

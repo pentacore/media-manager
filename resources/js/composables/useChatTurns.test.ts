@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { computed, ref } from 'vue';
 import { toolRequestAnswer } from '@/components/ai/chatCards';
 import type {
@@ -6,7 +6,9 @@ import type {
     ChoicesCard,
     ToolRequestCard,
 } from '@/components/ai/types';
+import { useAiChat } from '@/composables/useAiChat';
 import { useChatTurns } from '@/composables/useChatTurns';
+import { frame, sseResponse } from '@/test/sseResponse';
 import { withSetup } from '@/test/withSetup';
 
 function mountTurns() {
@@ -165,5 +167,76 @@ describe('inferChoices', () => {
 
         expect(turns.messages.value[0].chosen).toBeUndefined();
         expect(turns.messages.value[2].chosen).toBeUndefined();
+    });
+});
+
+describe('a turn the user has moved on from', () => {
+    /** Holds the chat stream open until `answer()`; every other read is empty. */
+    function heldStream() {
+        let answer: (response: Response) => void = () => {};
+        const held = new Promise<Response>((resolve) => {
+            answer = resolve;
+        });
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((_url: string, init?: RequestInit) =>
+                init?.method === 'POST'
+                    ? held
+                    : Promise.resolve(
+                          Response.json({ workflow: null, conversations: [] }),
+                      ),
+            ),
+        );
+
+        return () =>
+            answer(
+                sseResponse([
+                    frame({ type: 'RUN_STARTED', threadId: 'c-old' }),
+                    frame({ type: 'TEXT_MESSAGE_CONTENT', delta: 'Late' }),
+                    frame({ type: 'RUN_FINISHED', threadId: 'c-old' }),
+                ]),
+            );
+    }
+
+    beforeEach(() => {
+        document.head.innerHTML = '<meta name="csrf-token" content="tok">';
+        useAiChat().setActiveConversation(null);
+    });
+
+    it('does not take the panel back to its own conversation', async () => {
+        const answer = heldStream();
+        const chat = useAiChat();
+        const turns = mountTurns();
+
+        const sent = turns.sendUserMessage({ text: 'Hi', pendingFiles: [] });
+        await vi.waitFor(() => expect(turns.canStop.value).toBe(true));
+
+        chat.setActiveConversation('c-new');
+        turns.resetThread();
+        turns.messages.value = [user('Opened')];
+
+        // Still running, so Stop stays and a second send stays blocked.
+        expect(turns.canStop.value).toBe(true);
+        expect(turns.streamingIndex.value).toBeNull();
+
+        answer();
+        await sent;
+
+        expect(chat.activeConversationId.value).toBe('c-new');
+        expect(turns.messages.value.map((m) => m.text)).toEqual(['Opened']);
+        expect(turns.sending.value).toBe(false);
+    });
+
+    it('adopts its conversation when the user stayed', async () => {
+        const answer = heldStream();
+        const turns = mountTurns();
+
+        const sent = turns.sendUserMessage({ text: 'Hi', pendingFiles: [] });
+        answer();
+        await sent;
+
+        expect(useAiChat().activeConversationId.value).toBe('c-old');
+        expect(turns.messages.value.map((m) => m.text)).toEqual(['Hi', 'Late']);
     });
 });

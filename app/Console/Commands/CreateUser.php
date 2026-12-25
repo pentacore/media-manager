@@ -39,10 +39,11 @@ class CreateUser extends Command
             label: 'Email',
             required: true,
             validate: fn (string $value): ?string => Validator::make(
-                ['email' => $value],
+                ['email' => User::normalizeEmail($value)],
                 ['email' => $this->emailRules()],
             )->errors()->first('email') ?: null,
         );
+        $email = User::normalizeEmail((string) $email);
 
         $password = $this->option('password') ?: password(
             label: 'Password',

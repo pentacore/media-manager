@@ -7,6 +7,7 @@ namespace App\Services\Bazarr;
 use App\Cache\Services\BazarrCache;
 use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
+use App\Rules\LanguageCode;
 use Closure;
 use DateTimeZone;
 use Illuminate\Http\Client\ConnectionException;
@@ -784,12 +785,16 @@ final class BazarrClient
         throw_if($id <= 0, InvalidArgumentException::class, sprintf('Bazarr %s must be positive.', $name));
     }
 
+    /**
+     * The code to send for a language, refused before any request when Bazarr
+     * has none for it.
+     */
     private function validateLanguage(string $language): string
     {
-        $language = strtolower(trim($language));
-        throw_unless(preg_match('/^[a-z]{2,3}(?:-[a-z0-9]+)?$/D', $language) === 1, InvalidArgumentException::class, 'Bazarr language is invalid.');
+        $code = LanguageCode::forBazarr($language);
+        throw_if($code === null, InvalidArgumentException::class, 'Bazarr language is invalid.');
 
-        return $language;
+        return $code;
     }
 
     /**

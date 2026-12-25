@@ -161,6 +161,7 @@ const {
     canStop,
     latestAssistant,
     reviewingActionIds,
+    resetThread,
     messageUid,
     inferChoices,
     sendUserMessage,
@@ -395,7 +396,7 @@ watch(
         subscribeToConversation(id);
 
         if (id !== prev && !id) {
-            messages.value = [];
+            resetThread();
             olderCursor.value = null;
             setOverride(emptyOverride());
             toolGroups.loadFor(null);
@@ -446,10 +447,9 @@ async function openConversation(id: string): Promise<void> {
     const isCurrent = (): boolean =>
         load === conversationLoad && activeConversationId.value === id;
 
-    messages.value = [];
+    resetThread();
     olderCursor.value = null;
     clearOverrideUntilLoaded();
-    error.value = null;
     loading.value = true;
 
     try {
@@ -568,9 +568,8 @@ function onThreadScroll(): void {
 
 function newConversation(): void {
     startNewConversation();
-    messages.value = [];
+    resetThread();
     olderCursor.value = null;
-    error.value = null;
     setOverride(emptyOverride());
     toolGroups.loadFor(null);
     composerRef.value?.focus();

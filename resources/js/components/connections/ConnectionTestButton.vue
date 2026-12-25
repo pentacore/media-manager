@@ -4,6 +4,7 @@ import { Plug } from '@lucide/vue';
 import { ref } from 'vue';
 import ServiceConnectionController from '@/actions/App/Http/Controllers/Admin/ServiceConnectionController';
 import { Button } from '@/components/ui/button';
+import { NETWORK_ERROR_MESSAGE } from '@/lib/http';
 import type { TestConnectionResponse } from './types';
 
 /**
@@ -28,17 +29,28 @@ function testConnection() {
     testHttp.type = props.type;
     testHttp.url = props.url;
     testHttp.api_key = props.apiKey;
-    testHttp.post(ServiceConnectionController.test.url(), {
-        onSuccess: (response) => {
-            testResult.value = response;
-        },
-        onError: () => {
-            testResult.value = {
-                success: false,
-                message: 'Connection failed.',
-            };
-        },
-    });
+    testHttp
+        .post(ServiceConnectionController.test.url(), {
+            onSuccess: (response) => {
+                testResult.value = response;
+            },
+            // `connection` carries the upstream's own reason; the other keys are
+            // validation messages for the typed fields.
+            onError: (errors: Record<string, string>) =>
+                showFailure(
+                    errors.connection ??
+                        Object.values(errors)[0] ??
+                        'Connection failed.',
+                ),
+            onHttpException: () => showFailure('Connection failed.'),
+            onNetworkError: () => showFailure(NETWORK_ERROR_MESSAGE),
+        })
+        // Every failure is shown above; the rejection is expected.
+        .catch(() => undefined);
+}
+
+function showFailure(message: string): void {
+    testResult.value = { success: false, message };
 }
 </script>
 

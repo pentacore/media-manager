@@ -9,6 +9,8 @@ use App\Enums\FreeUsagePeriod;
 use App\Models\AiFreeUsagePool;
 use App\Models\AiModelPrice;
 use App\Services\AiUsage\AiUsageReporting;
+use App\Services\AiUsage\FreePoolAccounting;
+use App\Services\AiUsage\ModelPriceLookup;
 use App\Services\AiUsage\Scenario;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -777,3 +779,50 @@ test('a kind filter only forgives fitting requests of that kind in a fit-or-paid
     expect((float) $aiUsageReporting->totals($since, kind: AiUsageKind::Text)['total_cost'])->toBe(0.0)
         ->and((float) $aiUsageReporting->totals($since, kind: AiUsageKind::Embeddings)['total_cost'])->toBe(0.4);
 });
+
+test('reasoning tokens cost the output rate when the catalog has no reasoning rate', function (): void {
+    seedPrice('openai', 'gpt-5-mini', input: 0, output: 2.0);
+    seedUsage(['reasoning_tokens' => 1_000_000]);
+
+    expect((float) resolve(AiUsageReporting::class)->totals(CarbonImmutable::now()->subDay())['total_cost'])->toBe(2.0)
+        ->and(ModelPriceLookup::reasoningRate(0.0, 2.0))->toBe(2.0)
+        ->and(ModelPriceLookup::reasoningRate(3.0, 2.0))->toBe(3.0);
+});
+
+test('reasoning tokens use up a free pool and are forgiven by it', function (FreePoolOverflowBehavior $freePoolOverflowBehavior): void {
+    seedPrice('openai', 'gpt-5-mini', input: 0, output: 2.0);
+    $pool = AiFreeUsagePool::factory()->overflow($freePoolOverflowBehavior)->create([
+        'period' => FreeUsagePeriod::Daily, 'unified' => true, 'free_input_tokens' => null, 'free_output_tokens' => null, 'free_total_tokens' => 2_000_000,
+    ]);
+    AiModelPrice::query()->update(['free_usage_pool_id' => $pool->id]);
+    seedUsage(['completion_tokens' => 500_000, 'reasoning_tokens' => 1_000_000]);
+
+    $accounting = resolve(FreePoolAccounting::class);
+
+    expect($accounting->status()[0]['used_total'])->toBe(1_500_000)
+        ->and($accounting->discount(null))->toBe(3.0);
+})->with([FreePoolOverflowBehavior::Split, FreePoolOverflowBehavior::FitOrPaid]);
+
+test('pool periods follow the UTC day on an install with another timezone', function (FreePoolOverflowBehavior $freePoolOverflowBehavior): void {
+    config()->set('app.timezone', 'America/New_York');
+    date_default_timezone_set('America/New_York');
+
+    try {
+        // 20:30 in New York on the 5th is already the 6th in UTC.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-06 02:00:00', 'UTC'));
+        seedPrice('openai', 'gpt-5-mini', input: 1.0, output: 0);
+        $pool = AiFreeUsagePool::factory()->overflow($freePoolOverflowBehavior)->create([
+            'period' => FreeUsagePeriod::Daily, 'unified' => true, 'free_input_tokens' => null, 'free_output_tokens' => null, 'free_total_tokens' => 1_000_000,
+        ]);
+        AiModelPrice::query()->update(['free_usage_pool_id' => $pool->id]);
+        seedUsage(['prompt_tokens' => 1_000_000, 'created_at' => '2026-07-05 19:30:00']);
+        seedUsage(['prompt_tokens' => 1_000_000, 'created_at' => '2026-07-05 20:30:00']);
+
+        $accounting = resolve(FreePoolAccounting::class);
+
+        expect($accounting->status()[0]['used_total'])->toBe(1_000_000)
+            ->and($accounting->discount(null))->toBe(2.0);
+    } finally {
+        date_default_timezone_set('UTC');
+    }
+})->with([FreePoolOverflowBehavior::Split, FreePoolOverflowBehavior::FitOrPaid]);

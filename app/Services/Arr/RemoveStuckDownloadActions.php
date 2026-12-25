@@ -10,6 +10,7 @@ use App\Enums\ServiceType;
 use App\Models\ActionRequest;
 use App\Models\ServiceConnection;
 use App\Services\Actions\ActionExecutor;
+use Illuminate\Http\Client\RequestException;
 use InvalidArgumentException;
 
 /**
@@ -28,6 +29,10 @@ use InvalidArgumentException;
  */
 class RemoveStuckDownloadActions implements ActionExecutor
 {
+    private const int QUEUE_PAGE_SIZE = 200;
+
+    private const int MAX_QUEUE_PAGES = 25;
+
     public function __construct(private readonly ArrConnections $arrConnections) {}
 
     /**
@@ -58,28 +63,38 @@ class RemoveStuckDownloadActions implements ActionExecutor
         $serviceConnection = ServiceConnection::resolvePinned($payload, $type);
         $client = $this->arrConnections->client($serviceConnection);
 
-        $queueParams = $type === ServiceType::Sonarr
-            ? ['page' => 1, 'pageSize' => 200, 'includeUnknownSeriesItems' => 'true']
-            : ['page' => 1, 'pageSize' => 200, 'includeUnknownMovieItems' => 'true'];
-
-        $payloadQueue = $client->getQueue($queueParams);
-        $records = is_array($payloadQueue['records'] ?? null) ? $payloadQueue['records'] : [];
-
+        $includeUnknown = $type === ServiceType::Sonarr ? 'includeUnknownSeriesItems' : 'includeUnknownMovieItems';
         $ids = [];
-        foreach ($records as $record) {
-            if (($record['downloadId'] ?? null) === $downloadId && isset($record['id'])) {
-                $ids[] = (int) $record['id'];
+        $page = 0;
+
+        do {
+            $page++;
+            $payloadQueue = $client->getQueue(['page' => $page, 'pageSize' => self::QUEUE_PAGE_SIZE, $includeUnknown => 'true']);
+            $records = is_array($payloadQueue['records'] ?? null) ? $payloadQueue['records'] : [];
+
+            foreach ($records as $record) {
+                if (($record['downloadId'] ?? null) === $downloadId && isset($record['id'])) {
+                    $ids[] = (int) $record['id'];
+                }
             }
-        }
+        } while (count($records) >= self::QUEUE_PAGE_SIZE && $page < self::MAX_QUEUE_PAGES);
+
+        $ids = array_values(array_unique($ids));
 
         throw_if($ids === [], InvalidArgumentException::class, sprintf('No queue items matched download id "%s"', $downloadId));
 
-        foreach ($ids as $id) {
+        foreach ($ids as $index => $id) {
             // removeFromClient: evict the data; blocklist: ban the release when the
             // caller flags it as bad so the arr never grabs it again; skipRedownload:
             // skip the post-removal re-search unless the caller wants a replacement
             // grabbed (search_replacement → "Blocklist and Search" when combined).
-            $client->removeQueueItem($id, removeFromClient: true, blocklist: $blocklist, skipRedownload: ! $searchReplacement);
+            try {
+                $client->removeQueueItem($id, removeFromClient: true, blocklist: $blocklist, skipRedownload: ! $searchReplacement);
+            } catch (RequestException $requestException) {
+                // Removing the first row drops the whole download, so the arr
+                // answers 404 for the pack's other rows: they are already gone.
+                throw_if($index === 0 || $requestException->response->status() !== 404, $requestException);
+            }
         }
 
         $type === ServiceType::Sonarr

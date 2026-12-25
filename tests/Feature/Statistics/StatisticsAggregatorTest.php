@@ -288,3 +288,43 @@ it('files a library addition just after local midnight under the previous UTC da
         ->and($day->bucket->utc()->toDateTimeString())->toBe('2026-07-05 00:00:00')
         ->and($day->count)->toBe(1);
 });
+
+it('counts a session as a play whatever state it ended in, but not a mark as watched', function (): void {
+    CarbonImmutable::setTestNow('2026-07-06 15:00:00');
+    foreach (['played', 'stopped', 'finished'] as $action) {
+        EmbyActivity::factory()->create(['action' => $action, 'media_type' => 'movie', 'play_session_id' => 's-'.$action, 'created_at' => '2026-07-06 14:10:00']);
+    }
+
+    EmbyActivity::factory()->create(['action' => 'finished', 'media_type' => 'movie', 'play_session_id' => 'sessionless:2026-07-06', 'created_at' => '2026-07-06 14:10:00']);
+
+    resolve(StatisticsAggregator::class)->aggregate(CarbonImmutable::parse('2026-07-06 14:00:00', 'UTC'));
+
+    expect(StatRollup::query()->where(['metric' => 'watch.plays', 'period' => 'hour'])->sole()->count)->toBe(3);
+});
+
+it('moves a request to its new status when it changes after its hour was rolled up', function (): void {
+    CarbonImmutable::setTestNow('2026-07-06 15:05:00');
+    $request = ActionRequest::factory()->create(['status' => 'pending', 'type' => 'delete_movie', 'origin' => 'user', 'created_at' => '2026-07-06 14:10:00', 'updated_at' => '2026-07-06 14:10:00']);
+    resolve(StatisticsAggregator::class)->aggregate();
+
+    CarbonImmutable::setTestNow('2026-07-08 09:30:00');
+    $request->update(['status' => 'completed']);
+    CarbonImmutable::setTestNow('2026-07-08 10:05:00');
+    resolve(StatisticsAggregator::class)->aggregate();
+
+    $rows = StatRollup::query()->where(['metric' => 'actions.by_status', 'period' => 'hour'])->get();
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]->dimensions['status'])->toBe('completed')
+        ->and($rows[0]->count)->toBe(1);
+});
+
+it('keeps a rolled up bucket whose events were pruned', function (): void {
+    $actionRequest = ActionRequest::factory()->create(['status' => 'completed', 'created_at' => '2026-07-06 14:10:00']);
+    $window = [CarbonImmutable::parse('2026-07-06 14:00:00', 'UTC'), CarbonImmutable::parse('2026-07-06 15:00:00', 'UTC')];
+    resolve(StatisticsAggregator::class)->aggregate(...$window);
+    $actionRequest->delete();
+    resolve(StatisticsAggregator::class)->aggregate(...$window);
+
+    expect(StatRollup::query()->where(['metric' => 'actions.by_status', 'period' => 'hour'])->sole()->count)->toBe(1);
+});
