@@ -16,6 +16,6 @@ Browser tests share one Sail container with every other session, so run them ser
    - Filtered: `flock -o /tmp/mm-browser-tests.lock composer test:browser -- --filter=Calendar`
    - Whole suite with a timing refresh: `flock -o /tmp/mm-browser-tests.lock composer test:browser -- --update-shards`. Run it serially, never with `--parallel`, and commit `tests/.pest/shards.json` only after a fully green run.
 4. In a worktree, pass the worktree's own test database (`-e DB_DATABASE=testing_<name>`). Set `REAP_ORPHANED_PLAYWRIGHT=0` so your run does not reap other sessions' Playwright servers.
-5. After a Playwright upgrade or a fresh `pnpm install`, run `pnpm exec playwright install chromium` again. The browser binary lives in `node_modules`.
+5. After a Playwright upgrade, run `pnpm exec playwright install chromium` again. The browser binary lives in pnpm's shared virtual store, so all worktrees on that Playwright version share it.
 
 When a CI shard fails, download its screenshots with `gh run download <run-id> -n browser-screenshots`.
