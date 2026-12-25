@@ -35,16 +35,13 @@ class ServiceLatestVersionFetched implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
-        $version = $this->serviceConnection->version;
-        $latest = $this->serviceConnection->latest_version;
-
         return [
             'id' => $this->serviceConnection->id,
             'name' => $this->serviceConnection->name,
             'type' => $this->serviceConnection->type->value,
-            'version' => $version,
-            'latest_version' => $latest,
-            'update_available' => $version !== null && $latest !== null && $version !== $latest,
+            'version' => $this->serviceConnection->version,
+            'latest_version' => $this->serviceConnection->latest_version,
+            'update_available' => $this->serviceConnection->updateAvailable(),
         ];
     }
 }
