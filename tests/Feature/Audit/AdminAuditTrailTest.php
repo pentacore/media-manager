@@ -298,7 +298,7 @@ test('an Emby import that creates accounts records one summary row, and one that
     $this->actingAs($admin)->post(route('admin.users.import-from-emby'))->assertRedirect();
     $this->actingAs($admin)->post(route('admin.users.import-from-emby'))->assertRedirect();
 
-    $user = User::query()->where('email', 'emby+newcomer@local.invalid')->sole();
+    $user = User::query()->where('email', 'emby+newcomer-emby-9@local.invalid')->sole();
     $activityLog = adminAuditRow('emby.users_imported');
 
     expect($activityLog->user_id)->toBe($admin->id)
