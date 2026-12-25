@@ -20,6 +20,7 @@ export type AiProposedWorkflow = {
 };
 
 export type AiProposedWorkflowCreate = {
+  id: string;
   user_id: number;
   conversation_id?: string | null;
   rationale: string;

@@ -252,8 +252,8 @@ importers:
         specifier: ^0.1.11
         version: 0.1.11
       '@pentacore/vite-plugin-laravel-typefinder':
-        specifier: ^8.9.3
-        version: 8.9.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))
+        specifier: ^8.9.8
+        version: 8.9.8(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))
       '@semantic-release/changelog':
         specifier: ^8.0.0
         version: 8.0.0(@semantic-release/core@1.0.0(supports-color@11.0.0))
@@ -838,8 +838,8 @@ packages:
     resolution: {integrity: sha512-yOZ4Fq7szYty3KwAYADr66WhT27kwK41U26WgV08pWkp27WZFtdjuwJSzzgp5bTmSQe/q9DA1MU0W+j+KbXtZw==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
-  '@pentacore/vite-plugin-laravel-typefinder@8.9.3':
-    resolution: {integrity: sha512-r5Ca6LpjdSmJ+e1sQQOoe2ta1aCaoGm0kfqlW+uMqZ1cWF6is+gpvuq3xzhpuXnMIhXpE8+cJdwbxmtZdXuR0Q==}
+  '@pentacore/vite-plugin-laravel-typefinder@8.9.8':
+    resolution: {integrity: sha512-2MIgTuUWqDFaoSJc39qnJTjY5ls/sHmiWYzs87neAz1w393/Fszky+CyP3cjUKkRptM//yPVaNCEfKpjJz8nFg==}
     peerDependencies:
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
 
@@ -3821,7 +3821,7 @@ snapshots:
 
   '@oxlint/plugins@1.98.0': {}
 
-  '@pentacore/vite-plugin-laravel-typefinder@8.9.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))':
+  '@pentacore/vite-plugin-laravel-typefinder@8.9.8(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3)))':
     dependencies:
       vite: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(@volar/typescript@2.4.34(typescript@6.0.3))(@vue/language-core@3.4.3)(jiti@2.7.0)(typescript@6.0.3)(vue-tsc@3.4.3(typescript@6.0.3))'
 
