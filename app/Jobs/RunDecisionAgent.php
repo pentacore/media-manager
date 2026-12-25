@@ -667,6 +667,9 @@ class RunDecisionAgent implements ShouldBeUnique, ShouldQueue
      * decision that actually needs a human. The download id is read the way
      * the arr webhook handlers read it: top-level downloadId, falling back to
      * downloadInfo.downloadId.
+     *
+     * The other subjects carry the connection id: series, movie and request
+     * ids overlap between two instances of the same service.
      */
     private function subjectCooldownKey(): ?string
     {
@@ -687,7 +690,7 @@ class RunDecisionAgent implements ShouldBeUnique, ShouldQueue
 
         return $subject === null
             ? null
-            : sprintf('decision-agent:cooldown:%s:%s', $this->service, $subject);
+            : sprintf('decision-agent:cooldown:%s:%s:%s', $this->service, $this->serviceConnectionId ?? 'any', $subject);
     }
 
     private function record(?int $webhookEventId, AgentDecisionStatus $agentDecisionStatus, string $summary, ?DecisionRunContext $decisionRunContext, ?string $invocationId = null): void
