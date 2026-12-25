@@ -60,7 +60,10 @@ class InvocationDrillDown
             'output_per_mtok' => $this->resolveRate($aiUsageRecord->output_per_mtok, $catalog?->output_per_mtok),
             'cache_read_per_mtok' => $this->resolveRate($aiUsageRecord->cache_read_per_mtok, $catalog?->cache_read_per_mtok),
             'cache_write_per_mtok' => $this->resolveRate($aiUsageRecord->cache_write_per_mtok, $catalog?->cache_write_per_mtok),
-            'reasoning_per_mtok' => $this->resolveRate($aiUsageRecord->reasoning_per_mtok, $catalog?->reasoning_per_mtok),
+            'reasoning_per_mtok' => ModelPriceLookup::reasoningRate(
+                $this->resolveRate($aiUsageRecord->reasoning_per_mtok, $catalog?->reasoning_per_mtok),
+                $this->resolveRate($aiUsageRecord->output_per_mtok, $catalog?->output_per_mtok),
+            ),
             'search_unit_per_k' => $this->resolveRate($aiUsageRecord->search_unit_per_k, $catalog?->search_unit_per_k),
         ];
 

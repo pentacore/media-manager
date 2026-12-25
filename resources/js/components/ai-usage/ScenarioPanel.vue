@@ -63,7 +63,10 @@ function loadFromModel(key: string) {
         output: parseFloat(priced.output_per_mtok),
         cache_read: parseFloat(priced.cache_read_per_mtok),
         cache_write: parseFloat(priced.cache_write_per_mtok),
-        reasoning: parseFloat(priced.reasoning_per_mtok),
+        // 0 means the provider lists no separate rate: billed as output.
+        reasoning:
+            parseFloat(priced.reasoning_per_mtok) ||
+            parseFloat(priced.output_per_mtok),
     };
 }
 </script>

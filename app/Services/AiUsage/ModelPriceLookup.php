@@ -15,6 +15,17 @@ use App\Models\AiModelPrice;
 final class ModelPriceLookup
 {
     /**
+     * SQL twin of reasoningRate() for a query joining ai_usage_records to
+     * ai_model_prices: the row's snapshot rate first, the catalog's second.
+     */
+    public const string REASONING_RATE_SQL = 'COALESCE(
+        NULLIF(COALESCE(ai_usage_records.reasoning_per_mtok, ai_model_prices.reasoning_per_mtok), 0),
+        ai_usage_records.output_per_mtok,
+        ai_model_prices.output_per_mtok,
+        0
+    )';
+
+    /**
      * Snapshot the catalog rates for a usage row. When the run is
      * batch-flagged, each token tier and the per-1k search-unit rate prefer
      * their `batch_*` rate, falling back to the standard rate when the batch
@@ -54,6 +65,16 @@ final class ModelPriceLookup
     }
 
     /**
+     * The rate reasoning tokens are billed at. Providers bill them as output,
+     * and the catalog holds a reasoning rate only when the provider lists a
+     * separate one, so a zero means "the output rate" and not "free".
+     */
+    public static function reasoningRate(float $reasoningPerMtok, float $outputPerMtok): float
+    {
+        return $reasoningPerMtok > 0.0 ? $reasoningPerMtok : $outputPerMtok;
+    }
+
+    /**
      * USD cost of one row's token columns under a snapshot from snapshotFor().
      *
      * @param  array<string, int|float|string>  $columns
@@ -65,7 +86,7 @@ final class ModelPriceLookup
             + (float) ($columns['completion_tokens'] ?? 0) * (float) $snapshot['output_per_mtok']
             + (float) ($columns['cache_read_input_tokens'] ?? 0) * (float) $snapshot['cache_read_per_mtok']
             + (float) ($columns['cache_write_input_tokens'] ?? 0) * (float) $snapshot['cache_write_per_mtok']
-            + (float) ($columns['reasoning_tokens'] ?? 0) * (float) $snapshot['reasoning_per_mtok'];
+            + (float) ($columns['reasoning_tokens'] ?? 0) * self::reasoningRate((float) $snapshot['reasoning_per_mtok'], (float) $snapshot['output_per_mtok']);
 
         $searchUnits = (float) ($columns['search_units'] ?? 0) * (float) ($snapshot['search_unit_per_k'] ?? 0) / 1000;
 
