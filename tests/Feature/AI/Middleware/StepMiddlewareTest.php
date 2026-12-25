@@ -20,6 +20,7 @@ use App\Ai\Middleware\StopWhenDecisionRunOutOfTime;
 use App\Ai\Middleware\StopWhenPriceRefreshOutOfTime;
 use App\Http\Streaming\ClientConnection;
 use App\Models\AiModelPrice;
+use App\Models\AiUsageRecord;
 use App\Services\AiBudget\AiBudgetExceededException;
 use App\Services\AiUsage\Pricing\PriceRefreshOutOfTime;
 use App\Services\AiUsage\Pricing\PriceRefreshTimeBox;
@@ -73,10 +74,13 @@ test('a later step under the hard cap proceeds', function (): void {
     expect((new EnforceBudgetEachStep)->handle(stepMiddlewarePendingStep(3, false, new TextUsage(1_000_000, 0)), fn (): string => 'ok'))->toBe('ok');
 });
 
-test('the first step is not re-checked', function (): void {
-    resolve(AiSettings::class)->setHardBudgetUsd(0.0);
+test('the first step is refused once the hard cap is reached', function (): void {
+    AiModelPrice::factory()->create(['provider' => 'openai', 'model' => 'gpt-5-mini', 'input_per_mtok' => 10, 'output_per_mtok' => 0]);
+    AiUsageRecord::factory()->create(['provider' => 'openai', 'model' => 'gpt-5-mini', 'prompt_tokens' => 1_000_000, 'completion_tokens' => 0]);
+    resolve(AiSettings::class)->setHardBudgetUsd(5.0);
 
-    expect((new EnforceBudgetEachStep)->handle(stepMiddlewarePendingStep(0, false), fn (): string => 'ok'))->toBe('ok');
+    expect(fn (): mixed => (new EnforceBudgetEachStep)->handle(stepMiddlewarePendingStep(0, false), fn (): string => 'ok'))
+        ->toThrow(AiBudgetExceededException::class);
 });
 
 test('every agent runs the step middleware its runs need', function (string $agentClass, array $expected): void {

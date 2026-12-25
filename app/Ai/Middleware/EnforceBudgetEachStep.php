@@ -13,16 +13,15 @@ use Laravel\Ai\PendingStep;
 
 /**
  * The budget guard runs once before a run; a 24-step chat turn could spend
- * well past the hard cap. Re-check before every later step, counting what
- * this run has already used (PendingStep::$usage) on top of the month total.
+ * well past the hard cap. Re-check before every step, counting what this run
+ * has already used (PendingStep::$usage) on top of the month total. The first
+ * step is no exception: a provider failover starts the loop over at step 0.
  */
 final class EnforceBudgetEachStep
 {
     public function handle(PendingStep $pendingStep, Closure $next): mixed
     {
-        if (! $pendingStep->isFirstStep()) {
-            resolve(AiBudgetGuard::class)->enforceIncluding($this->runCostSoFar($pendingStep));
-        }
+        resolve(AiBudgetGuard::class)->enforceIncluding($this->runCostSoFar($pendingStep));
 
         return $next($pendingStep);
     }
