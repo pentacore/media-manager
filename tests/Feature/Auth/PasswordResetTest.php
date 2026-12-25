@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Models\EmbyUserLink;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Features;
 
 beforeEach(function (): void {
@@ -77,4 +81,45 @@ test('password cannot be reset with invalid token', function (): void {
     ]);
 
     $response->assertSessionHasErrors('email');
+});
+
+test('resetting the password of an unverified account removes the access set up before', function (): void {
+    $user = User::factory()->unverified()->create();
+    EmbyUserLink::factory()->create(['user_id' => $user->id]);
+
+    $this->post(route('password.update'), [
+        'token' => Password::createToken($user),
+        'email' => $user->email,
+        'password' => 'New-Passw0rd!x',
+        'password_confirmation' => 'New-Passw0rd!x',
+    ])->assertRedirect(route('login'));
+
+    $user->refresh();
+    expect($user->hasVerifiedEmail())->toBeTrue()
+        ->and(Hash::check('New-Passw0rd!x', (string) $user->password))->toBeTrue()
+        ->and($user->embyUserLinks()->exists())->toBeFalse()
+        ->and($user->session_version)->toBe(1);
+
+    // A session from before the reset has version 0.
+    $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('login'));
+    Auth::forgetGuards();
+
+    // The owner signs in with the new password and gets in.
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'New-Passw0rd!x'])->assertRedirect(route('dashboard'));
+    $this->get(route('dashboard'))->assertOk();
+});
+
+test('resetting the password of a verified account keeps its Emby link', function (): void {
+    $user = User::factory()->create();
+    EmbyUserLink::factory()->create(['user_id' => $user->id]);
+
+    $this->post(route('password.update'), [
+        'token' => Password::createToken($user),
+        'email' => $user->email,
+        'password' => 'New-Passw0rd!x',
+        'password_confirmation' => 'New-Passw0rd!x',
+    ])->assertRedirect(route('login'));
+
+    expect($user->refresh()->embyUserLinks()->exists())->toBeTrue()
+        ->and($user->session_version)->toBe(0);
 });

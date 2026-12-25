@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Actions\Fortify;
 
+use App\Actions\RevokeUserAccess;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
 class ResetUserPassword implements ResetsUserPasswords
 {
     use PasswordValidationRules;
+
+    public function __construct(private readonly RevokeUserAccess $revokeUserAccess) {}
 
     /**
      * Validate and reset the user's forgotten password.
@@ -24,8 +28,17 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        $user->forceFill([
-            'password' => $input['password'],
-        ])->save();
+        DB::transaction(function () use ($user, $input): void {
+            // The reset link proves who owns the address. Nobody had shown
+            // that before, so whoever created the account loses access.
+            if (! $user->hasVerifiedEmail()) {
+                $this->revokeUserAccess->execute($user);
+                $user->markEmailAsVerified();
+            }
+
+            $user->forceFill([
+                'password' => $input['password'],
+            ])->save();
+        });
     }
 }
