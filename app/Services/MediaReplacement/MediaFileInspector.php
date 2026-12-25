@@ -233,7 +233,9 @@ final readonly class MediaFileInspector
             'date_added' => $this->nonEmptyString($movieFile['dateAdded'] ?? null),
             'subtitles' => $this->subtitleLanguages($movieFile['mediaInfo']['subtitles'] ?? null),
             'original_history_id' => $this->originalHistoryId(
-                $radarrClient->getHistory(['movieId' => $movieId, 'pageSize' => 100]),
+                // Plural: Radarr ignores an unknown `movieId` and answers
+                // with the newest rows of every movie.
+                $radarrClient->getHistory(['movieIds' => $movieId, 'pageSize' => 100]),
                 'movieId',
                 $movieId,
                 $fileId,
@@ -396,7 +398,8 @@ final readonly class MediaFileInspector
 
     /**
      * Download id of the import that produced the installed file, matched
-     * strictly by file id. Returns null when no import positively identifies the
+     * strictly by file id, which Sonarr and Radarr both store as
+     * `data.fileId`. Returns null when no import positively identifies the
      * installed file — never guesses from an uncorrelated import.
      *
      * @param  array<int, array<string, mixed>>  $records
@@ -412,7 +415,7 @@ final readonly class MediaFileInspector
                 continue;
             }
 
-            $recordFileId = $this->integer($record[$fileIdField] ?? ($record['data'][$fileIdField] ?? null));
+            $recordFileId = $this->integer($record['data']['fileId'] ?? $record['data']['FileId'] ?? $record[$fileIdField] ?? $record['data'][$fileIdField] ?? null);
             $downloadId = $this->recordDownloadId($record);
 
             if ($recordFileId === $installedFileId && $downloadId !== null) {
