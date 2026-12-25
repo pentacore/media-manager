@@ -11,6 +11,6 @@ export type SearchMediaRequest = {
   command: 'series_search' | 'season_search' | 'episode_search' | 'missing_episode_search' | 'cutoff_unmet_episode_search' | 'movies_search' | 'missing_movies_search' | 'cutoff_unmet_movies_search';
   series_id?: number | null;
   season_number?: number | null;
-  episode_ids?: number[] | null;
-  movie_ids?: number[] | null;
+  episode_ids?: number[] | Record<string, number> | null;
+  movie_ids?: number[] | Record<string, number> | null;
 };

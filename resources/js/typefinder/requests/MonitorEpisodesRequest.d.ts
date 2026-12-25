@@ -10,6 +10,6 @@ export type MonitorEpisodesRequest = {
   origin?: 'seasonal_anime' | null;
   series_id: number;
   season_number?: number | null;
-  episode_ids: number[];
+  episode_ids: number[] | Record<string, number>;
   monitored: boolean;
 };

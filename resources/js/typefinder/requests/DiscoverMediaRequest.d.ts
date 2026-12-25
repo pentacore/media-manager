@@ -7,6 +7,6 @@
 export type DiscoverMediaRequest = {
   tmdbId: number;
   mediaType: 'movie' | 'tv';
-  seasons?: number[] | null;
+  seasons?: number[] | Record<string, number> | null;
   userId?: number | null;
 };

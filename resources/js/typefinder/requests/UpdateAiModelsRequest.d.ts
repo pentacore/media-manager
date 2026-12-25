@@ -93,5 +93,15 @@ export type UpdateAiModelsRequest = {
       min_pool_percent?: number | null;
       min_pool_tokens?: number | null;
     }[];
-  }[];
+  }[] | Record<string, {
+    task: 'decision' | 'decision_verifier';
+    event_key: 'sonarr:Grab' | 'sonarr:Download' | 'sonarr:Rename' | 'sonarr:SeriesAdd' | 'sonarr:SeriesDelete' | 'sonarr:EpisodeFileDelete' | 'sonarr:ManualInteractionRequired' | 'sonarr:Health' | 'sonarr:HealthRestored' | 'sonarr:ApplicationUpdate' | 'radarr:Grab' | 'radarr:Download' | 'radarr:Rename' | 'radarr:MovieAdded' | 'radarr:MovieDelete' | 'radarr:MovieFileDelete' | 'radarr:ManualInteractionRequired' | 'radarr:Health' | 'radarr:HealthRestored' | 'radarr:ApplicationUpdate' | 'whisparr:Grab' | 'whisparr:Download' | 'whisparr:Rename' | 'whisparr:MovieAdded' | 'whisparr:MovieDelete' | 'whisparr:MovieFileDelete' | 'whisparr:SeriesAdd' | 'whisparr:SeriesDelete' | 'whisparr:EpisodeFileDelete' | 'whisparr:ManualInteractionRequired' | 'whisparr:Health' | 'whisparr:HealthRestored' | 'whisparr:ApplicationUpdate' | 'seerr:MEDIA_PENDING' | 'seerr:MEDIA_APPROVED' | 'seerr:MEDIA_AUTO_APPROVED' | 'seerr:MEDIA_DECLINED' | 'seerr:MEDIA_AVAILABLE' | 'seerr:MEDIA_FAILED' | 'seerr:ISSUE_CREATED' | 'seerr:ISSUE_REOPENED';
+    tiers: {
+      provider?: string | null;
+      model?: string | null;
+      reasoning?: 'provider_default' | 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+      min_pool_percent?: number | null;
+      min_pool_tokens?: number | null;
+    }[];
+  }>;
 };

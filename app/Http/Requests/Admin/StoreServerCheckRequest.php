@@ -10,15 +10,11 @@ use App\Models\ServerCheck;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Override;
-use Pentacore\Typefinder\Attributes\TypefinderOverrides;
 
 /**
  * Adds a check, and (with `type` forced to the stored one) edits it: a check's type never changes after it is created.
  * The params' keys depend on the type (`HostCheckType::paramRules()`).
  */
-#[TypefinderOverrides([
-    'params' => 'Record<string, string | number | null>',
-])]
 class StoreServerCheckRequest extends FormRequest
 {
     /**
@@ -50,6 +46,7 @@ class StoreServerCheckRequest extends FormRequest
         return [
             'type' => ['required', HostCheckType::validationRule()],
             'is_enabled' => ['sometimes', 'boolean'],
+            /** @var array<string, string|int|null> */
             'params' => ['required', 'array'],
             ...$paramRules,
         ];

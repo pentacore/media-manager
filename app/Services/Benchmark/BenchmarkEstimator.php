@@ -110,7 +110,7 @@ final readonly class BenchmarkEstimator
             }
         }
 
-        if ($judgeUsed && $judge !== null && $judgeSnapshot === null) {
+        if ($judgeUsed && $judgeSnapshot === null) {
             $unpriced[] = $this->label($judge);
         }
 

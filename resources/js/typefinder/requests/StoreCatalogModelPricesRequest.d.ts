@@ -6,5 +6,5 @@
 
 export type StoreCatalogModelPricesRequest = {
   provider: 'anthropic' | 'cohere' | 'deepseek' | 'gemini' | 'groq' | 'mistral' | 'openai' | 'openrouter' | 'xai';
-  models: string[];
+  models: string[] | Record<string, string>;
 };
