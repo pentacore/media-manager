@@ -496,7 +496,9 @@ final readonly class BazarrActions implements ActionExecutor
         $tracks = is_array($item['subtitles'] ?? null) ? $item['subtitles'] : [];
 
         foreach ($tracks as $track) {
-            if (! is_array($track)) {
+            // An embedded track has no path. It is never the selection, and it
+            // must not stop the search for the external one listed after it.
+            if (! is_array($track) || ! is_string($track['path'] ?? null) || $track['path'] === '') {
                 continue;
             }
 
