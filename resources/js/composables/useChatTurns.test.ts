@@ -33,7 +33,7 @@ function choices(id: string, labels: string[]): ChoicesCard {
 const toolRequest: ToolRequestCard = {
     type: 'tool_request',
     id: 'tr-1',
-    groups: [{ group: 'media', label: 'Media' }],
+    groups: [{ group: 'downloads', label: 'Media' }],
     reason: 'Needs media tools',
 };
 

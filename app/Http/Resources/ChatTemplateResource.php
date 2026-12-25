@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Ai\Routing\ToolGroup;
+use App\Enums\AiReasoningLevel;
 use App\Models\ChatTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -21,8 +22,8 @@ use Pentacore\Typefinder\Attributes\TypefinderResource;
     'variables' => "Array<{ name: string; label: string; type: 'text' | 'number' | 'choice' | 'series' | 'movie'; default: string | null; options: string[] | null }>",
     'auto_send' => 'boolean',
     'pinned' => 'boolean',
-    'preset' => '{ provider: string | null; model: string | null; reasoning: AiReasoningLevel | null } | null',
-    'tool_groups' => 'string[]',
+    'preset' => '{ provider: string | null; model: string | null; reasoning: '.AiReasoningLevel::class.' | null } | null',
+    'tool_groups' => ToolGroup::class.'[]',
     'last_used_at' => 'string | null',
 ])]
 class ChatTemplateResource extends JsonResource

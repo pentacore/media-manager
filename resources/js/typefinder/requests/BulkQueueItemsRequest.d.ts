@@ -7,6 +7,6 @@
 export type BulkQueueItemsRequest = {
   service: 'sonarr' | 'radarr';
   service_connection_id: number;
-  ids: number[];
+  ids: number[] | Record<string, number>;
   action: 'remove' | 'blocklist';
 };

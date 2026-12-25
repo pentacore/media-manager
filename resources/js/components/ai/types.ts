@@ -4,6 +4,8 @@ import type {
     AiReasoningLevel,
     SubtitleAuditBatchStatus,
     SubtitleAuditEpisodeOutcome,
+    ToolGroup,
+    ToolGroupSource,
 } from '@/typefinder';
 
 export type ChatMode = AiMode;
@@ -52,18 +54,11 @@ export type ModelOptions = {
     reasoningProviders: string[];
 };
 
-/**
- * A routable tool group's key. Mirrors `App\Ai\Routing\ToolGroup`, which
- * sits outside `App\Enums`, so typefinder emits no enum for it.
- */
-export type ToolGroupValue = string;
+/** A routable tool group's key. */
+export type ToolGroupValue = ToolGroup;
 
 /** Why a tool group was loaded for a turn. */
-export type ToolGroupSource =
-    | 'pinned'
-    | 'assistant'
-    | 'carried_over'
-    | 'picked';
+export type { ToolGroupSource };
 
 /** One routed tool group a turn carried, with its label and why it loaded. */
 export type TurnToolGroup = {

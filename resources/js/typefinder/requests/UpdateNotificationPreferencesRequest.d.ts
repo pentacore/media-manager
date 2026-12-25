@@ -16,8 +16,38 @@ export type UpdateNotificationPreferencesRequest = {
       telegram?: boolean;
       webhook?: boolean;
       webpush?: boolean;
-    }[];
-  }[];
+    }[] | Record<string, {
+      database?: boolean;
+      broadcast?: boolean;
+      mail?: boolean;
+      ntfy?: boolean;
+      discord?: boolean;
+      telegram?: boolean;
+      webhook?: boolean;
+      webpush?: boolean;
+    }>;
+  }[] | Record<string, {
+    class: string;
+    severities: {
+      database?: boolean;
+      broadcast?: boolean;
+      mail?: boolean;
+      ntfy?: boolean;
+      discord?: boolean;
+      telegram?: boolean;
+      webhook?: boolean;
+      webpush?: boolean;
+    }[] | Record<string, {
+      database?: boolean;
+      broadcast?: boolean;
+      mail?: boolean;
+      ntfy?: boolean;
+      discord?: boolean;
+      telegram?: boolean;
+      webhook?: boolean;
+      webpush?: boolean;
+    }>;
+  }>;
   ntfy_topic?: string | null;
   discord_webhook_url?: string | null;
   telegram_chat_id?: string | null;

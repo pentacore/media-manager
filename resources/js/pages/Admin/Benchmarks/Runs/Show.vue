@@ -304,9 +304,7 @@ function cellClass(cell: BenchmarkMatrixCell): string {
                     <span
                         v-if="run.counts.running - run.counts.stalled > 0"
                         data-benchmark-running-count
-                        >{{
-                            run.counts.running - run.counts.stalled
-                        }}
+                        >{{ run.counts.running - run.counts.stalled }}
                         running</span
                     >
                     <span

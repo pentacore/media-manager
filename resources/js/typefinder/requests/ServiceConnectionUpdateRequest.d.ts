@@ -14,15 +14,19 @@ export type ServiceConnectionUpdateRequest = {
   sonarr_connection_id?: number | null;
   radarr_connection_id?: number | null;
   disk_mode?: 'all' | 'selected' | 'sum' | null;
-  disk_paths?: string[] | null;
-  disk_display?: ('free' | 'used' | 'both')[] | null;
-  hidden_categories?: string[] | null;
+  disk_paths?: string[] | Record<string, string> | null;
+  disk_display?: ('free' | 'used' | 'both')[] | Record<string, 'free' | 'used' | 'both'> | null;
+  hidden_categories?: string[] | Record<string, string> | null;
   sonarr_root_folders?: {
     root_folder_id: number;
     path: string;
     scope?: 'anime' | 'tv' | null;
-  }[] | null;
-  subtitle_check_tags?: (string | null)[] | null;
+  }[] | Record<string, {
+    root_folder_id: number;
+    path: string;
+    scope?: 'anime' | 'tv' | null;
+  }> | null;
+  subtitle_check_tags?: (string | null)[] | Record<string, string | null> | null;
   subtitle_audit_search_slots?: number | null;
   whisparr_version?: 'v2' | 'v3' | null;
 };

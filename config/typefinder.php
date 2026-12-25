@@ -11,6 +11,10 @@ return [
     // can gate drift (tests/Feature/GeneratedTypesTest.php). Without this the
     // generator re-adds the folder to .gitignore on every run.
     'gitignore_generated' => false,
+    // ToolGroup lives with the chat routing it drives, outside App\Enums.
+    'enums' => [
+        'paths' => [app_path('Enums'), app_path('Ai/Routing')],
+    ],
     // Enabled only for SharedPageProps (resources/js/types/global.d.ts types
     // usePage() with it). No action carries #[TypefinderPage], so PageProps
     // stays empty.

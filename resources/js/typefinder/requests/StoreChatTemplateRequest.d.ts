@@ -14,8 +14,14 @@ export type StoreChatTemplateRequest = {
     label: string;
     type: 'text' | 'number' | 'choice' | 'series' | 'movie';
     default?: string | null;
-    options?: (string | null)[] | null;
-  }[];
+    options?: (string | null)[] | Record<string, string | null> | null;
+  }[] | Record<string, {
+    name: string;
+    label: string;
+    type: 'text' | 'number' | 'choice' | 'series' | 'movie';
+    default?: string | null;
+    options?: (string | null)[] | Record<string, string | null> | null;
+  }>;
   auto_send: boolean;
   pinned: boolean;
   preset?: {
@@ -23,5 +29,5 @@ export type StoreChatTemplateRequest = {
     model?: string | null;
     reasoning?: 'provider_default' | 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
   } | null;
-  tool_groups?: ToolGroup[] | null;
+  tool_groups?: ToolGroup[] | Record<string, ToolGroup> | null;
 };
