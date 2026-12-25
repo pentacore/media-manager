@@ -26,5 +26,9 @@ export type StoreAiModelPriceRequest = {
     metric: 'requests' | 'tokens';
     period: 'minute' | 'hour' | 'day';
     limit_value: number;
-  }[] | null;
+  }[] | Record<string, {
+    metric: 'requests' | 'tokens';
+    period: 'minute' | 'hour' | 'day';
+    limit_value: number;
+  }> | null;
 };

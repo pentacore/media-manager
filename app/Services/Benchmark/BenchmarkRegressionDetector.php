@@ -66,7 +66,7 @@ final readonly class BenchmarkRegressionDetector
                 }
             }
 
-            if (! $baseline instanceof BenchmarkRun || $baselineIndex === null) {
+            if (! $baseline instanceof BenchmarkRun) {
                 continue;
             }
 

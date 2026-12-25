@@ -7,14 +7,17 @@
 export type StoreBenchmarkCaseRequest = {
   task: 'chat' | 'title' | 'decision' | 'decision_verifier' | 'file_inspector' | 'stuck_download_investigator' | 'price_updater';
   name: string;
-  tags?: string[] | null;
+  tags?: string[] | Record<string, string> | null;
   notes?: string | null;
   input: {
     prompt?: string | null;
     history?: {
       role: 'user' | 'assistant';
       content: string;
-    }[] | null;
+    }[] | Record<string, {
+      role: 'user' | 'assistant';
+      content: string;
+    }> | null;
     mode?: 'executive' | 'advisory' | null;
     conversation?: 'context' | 'scripted' | null;
     event_key?: 'sonarr:Grab' | 'sonarr:Download' | 'sonarr:Rename' | 'sonarr:SeriesAdd' | 'sonarr:SeriesDelete' | 'sonarr:EpisodeFileDelete' | 'sonarr:ManualInteractionRequired' | 'sonarr:Health' | 'sonarr:HealthRestored' | 'sonarr:ApplicationUpdate' | 'radarr:Grab' | 'radarr:Download' | 'radarr:Rename' | 'radarr:MovieAdded' | 'radarr:MovieDelete' | 'radarr:MovieFileDelete' | 'radarr:ManualInteractionRequired' | 'radarr:Health' | 'radarr:HealthRestored' | 'radarr:ApplicationUpdate' | 'whisparr:Grab' | 'whisparr:Download' | 'whisparr:Rename' | 'whisparr:MovieAdded' | 'whisparr:MovieDelete' | 'whisparr:MovieFileDelete' | 'whisparr:SeriesAdd' | 'whisparr:SeriesDelete' | 'whisparr:EpisodeFileDelete' | 'whisparr:ManualInteractionRequired' | 'whisparr:Health' | 'whisparr:HealthRestored' | 'whisparr:ApplicationUpdate' | 'seerr:MEDIA_PENDING' | 'seerr:MEDIA_APPROVED' | 'seerr:MEDIA_AUTO_APPROVED' | 'seerr:MEDIA_DECLINED' | 'seerr:MEDIA_AVAILABLE' | 'seerr:MEDIA_FAILED' | 'seerr:ISSUE_CREATED' | 'seerr:ISSUE_REOPENED' | null;
@@ -31,7 +34,10 @@ export type StoreBenchmarkCaseRequest = {
       details?: {
         label: string;
         value: string;
-      }[] | null;
+      }[] | Record<string, {
+        label: string;
+        value: string;
+      }> | null;
       verified?: boolean;
       payload_json?: string;
       rationale?: string | null;
@@ -40,13 +46,17 @@ export type StoreBenchmarkCaseRequest = {
       event_payload_json?: string;
     } | null;
     action_kind?: 'library_change' | 'seerr_request' | 'media_server' | 'other' | null;
-    providers?: string[];
+    providers?: string[] | Record<string, string>;
   };
   fixtures?: {
     tool: string;
     arguments?: unknown[] | Record<string, unknown> | null;
     result?: string | null;
-  }[] | null;
+  }[] | Record<string, {
+    tool: string;
+    arguments?: unknown[] | Record<string, unknown> | null;
+    result?: string | null;
+  }> | null;
   scoring: {
     type: 'actions' | 'prices' | 'judge' | 'verdict';
     expected?: {
@@ -58,7 +68,16 @@ export type StoreBenchmarkCaseRequest = {
       output_per_mtok?: number;
       cache_read_per_mtok?: number | null;
       cache_write_per_mtok?: number | null;
-    }[] | null;
+    }[] | Record<string, {
+      tool?: string;
+      arguments?: unknown[] | Record<string, unknown> | null;
+      provider?: string;
+      model?: string;
+      input_per_mtok?: number;
+      output_per_mtok?: number;
+      cache_read_per_mtok?: number | null;
+      cache_write_per_mtok?: number | null;
+    }> | null;
     tolerance_percent?: number | null;
     expected_agrees?: boolean | null;
     rubric_note?: string | null;

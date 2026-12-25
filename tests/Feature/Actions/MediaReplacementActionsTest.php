@@ -987,7 +987,7 @@ test('does not regress a terminal state the real tracker set during execution', 
         'onDelete' => function (): void {
             MediaReplacementAttempt::query()->update(['download_id' => 'DL-INTERLEAVE']);
             resolve(MediaReplacementTracker::class)->verifyDownload(
-                ServiceConnection::query()->firstOrFail(),
+                MediaReplacementAttempt::query()->sole()->serviceConnection,
                 ['eventType' => 'Download', 'series' => ['id' => 42], 'downloadId' => 'DL-INTERLEAVE'],
             );
         },
@@ -1050,8 +1050,11 @@ test('a retry after an indeterminate grab resets the stale cleanup checkpoint so
     fakeExecutor([
         'onDelete' => function (): void {
             MediaReplacementAttempt::query()->update(['download_id' => 'DL-STALE']);
+            // The attempt's own connection, not ServiceConnection::first(): the
+            // factory adds a second Sonarr connection, and an unordered first() can
+            // pick it, match no attempt and silently skip the verification.
             resolve(MediaReplacementTracker::class)->verifyDownload(
-                ServiceConnection::query()->firstOrFail(),
+                MediaReplacementAttempt::query()->sole()->serviceConnection,
                 ['eventType' => 'Download', 'series' => ['id' => 42], 'downloadId' => 'DL-STALE'],
             );
         },
@@ -1085,7 +1088,7 @@ test('a clean-subtitles Download arriving during cleanup stays pending, then the
         'onDelete' => function (): void {
             MediaReplacementAttempt::query()->update(['download_id' => 'DL-CLEAN']);
             resolve(MediaReplacementTracker::class)->verifyDownload(
-                ServiceConnection::query()->firstOrFail(),
+                MediaReplacementAttempt::query()->sole()->serviceConnection,
                 ['eventType' => 'Download', 'series' => ['id' => 42], 'downloadId' => 'DL-CLEAN'],
             );
         },

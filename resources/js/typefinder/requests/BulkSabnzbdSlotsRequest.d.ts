@@ -5,6 +5,6 @@
 // ───────────────────────────────────────────────────────────────────────
 
 export type BulkSabnzbdSlotsRequest = {
-  ids: string[];
+  ids: string[] | Record<string, string>;
   action: 'pause' | 'resume' | 'delete';
 };

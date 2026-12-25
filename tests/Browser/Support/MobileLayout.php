@@ -494,10 +494,8 @@ function mobileLayoutSettle(AwaitableWebpage|PendingAwaitablePage|Webpage $webpa
     $loading = json_encode('main [data-slot="skeleton"], main .animate-pulse:not(header *), [role="dialog"] [data-slot="skeleton"], [role="dialog"] .animate-pulse', JSON_THROW_ON_ERROR);
     $deferredSelector = json_encode($deferred, JSON_THROW_ON_ERROR);
 
-    // The check returns at once and PHP polls: a script() that runs past a
-    // second is retried until the browser timeout (.ai/rules/browser.md).
-    $check = <<<JS
-        (() => {
+    $webpage->script(<<<JS
+        (async () => {
             const pending = () => {
                 const placeholder = document.querySelector({$loading});
                 if (placeholder) {
@@ -511,16 +509,15 @@ function mobileLayoutSettle(AwaitableWebpage|PendingAwaitablePage|Webpage $webpa
                 }
                 return null;
             };
-            return pending();
+            const deadline = Date.now() + 10_000;
+            while (pending() !== null) {
+                if (Date.now() >= deadline) {
+                    throw new Error('The page never settled: ' + pending());
+                }
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
         })()
-    JS;
-    $deadline = microtime(true) + 10;
-
-    while (($pending = $webpage->script($check)) !== null) {
-        throw_if(microtime(true) >= $deadline, RuntimeException::class, 'The page never settled: '.$pending);
-
-        $webpage->wait(0.05);
-    }
+    JS);
 }
 
 /**

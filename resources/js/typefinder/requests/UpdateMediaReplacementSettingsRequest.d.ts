@@ -8,11 +8,11 @@ export type UpdateMediaReplacementSettingsRequest = {
   media_replacement: {
     automatic_selection_enabled: boolean;
     automatic_selection_threshold: number;
-    global_languages: string[];
+    global_languages: string[] | Record<string, string>;
     scoped_languages: {
-      anime?: string[] | null;
-      tv?: string[] | null;
-      movie?: string[] | null;
+      anime?: string[] | Record<string, string> | null;
+      tv?: string[] | Record<string, string> | null;
+      movie?: string[] | Record<string, string> | null;
     };
     season_pack_policy: 'never' | 'approval_required' | 'automatic_above_threshold';
     subtitle_check: {
@@ -35,13 +35,29 @@ export type UpdateMediaReplacementSettingsRequest = {
           name: string;
           enabled: boolean;
           strength: 'guarantee' | 'strong_evidence' | 'preference';
-          languages: string[];
+          languages: string[] | Record<string, string>;
           conditions: {
             field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
             value: string;
-          }[];
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
           explanation?: string | null;
-        }[];
+        }[] | Record<string, {
+          name: string;
+          enabled: boolean;
+          strength: 'guarantee' | 'strong_evidence' | 'preference';
+          languages: string[] | Record<string, string>;
+          conditions: {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
+          explanation?: string | null;
+        }>;
       };
       tv?: {
         notes: string;
@@ -49,13 +65,29 @@ export type UpdateMediaReplacementSettingsRequest = {
           name: string;
           enabled: boolean;
           strength: 'guarantee' | 'strong_evidence' | 'preference';
-          languages: string[];
+          languages: string[] | Record<string, string>;
           conditions: {
             field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
             value: string;
-          }[];
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
           explanation?: string | null;
-        }[];
+        }[] | Record<string, {
+          name: string;
+          enabled: boolean;
+          strength: 'guarantee' | 'strong_evidence' | 'preference';
+          languages: string[] | Record<string, string>;
+          conditions: {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
+          explanation?: string | null;
+        }>;
       };
       movie?: {
         notes: string;
@@ -63,13 +95,29 @@ export type UpdateMediaReplacementSettingsRequest = {
           name: string;
           enabled: boolean;
           strength: 'guarantee' | 'strong_evidence' | 'preference';
-          languages: string[];
+          languages: string[] | Record<string, string>;
           conditions: {
             field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
             value: string;
-          }[];
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
           explanation?: string | null;
-        }[];
+        }[] | Record<string, {
+          name: string;
+          enabled: boolean;
+          strength: 'guarantee' | 'strong_evidence' | 'preference';
+          languages: string[] | Record<string, string>;
+          conditions: {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }[] | Record<string, {
+            field: 'release_group' | 'subgroup' | 'title' | 'custom_format';
+            value: string;
+          }>;
+          explanation?: string | null;
+        }>;
       };
     };
   };

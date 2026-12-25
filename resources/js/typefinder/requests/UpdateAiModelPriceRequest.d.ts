@@ -20,10 +20,14 @@ export type UpdateAiModelPriceRequest = {
   free_usage_pool_id?: number | null;
   automatic_updates_enabled?: boolean | null;
   supports_reasoning?: 'yes' | 'no' | 'unknown';
-  reasoning_levels?: ('none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max')[];
+  reasoning_levels?: ('none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max')[] | Record<string, 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>;
   rate_limits?: {
     metric: 'requests' | 'tokens';
     period: 'minute' | 'hour' | 'day';
     limit_value: number;
-  }[] | null;
+  }[] | Record<string, {
+    metric: 'requests' | 'tokens';
+    period: 'minute' | 'hour' | 'day';
+    limit_value: number;
+  }> | null;
 };

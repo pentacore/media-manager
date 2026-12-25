@@ -5,7 +5,7 @@
 // ───────────────────────────────────────────────────────────────────────
 
 export type BulkReviewActionRequestsRequest = {
-  ids: number[];
+  ids: number[] | Record<string, number>;
   action: 'approve' | 'reject';
   reason?: string | null;
 };

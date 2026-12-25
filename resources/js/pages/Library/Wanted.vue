@@ -263,9 +263,7 @@ function tabClass(active: boolean): string {
                 >
                     <AlertCircle class="size-4" />
                     <AlertTitle
-                        >{{
-                            entry.service === 'sonarr' ? 'Sonarr' : 'Radarr'
-                        }}
+                        >{{ entry.service === 'sonarr' ? 'Sonarr' : 'Radarr' }}
                         unavailable</AlertTitle
                     >
                     <AlertDescription>{{

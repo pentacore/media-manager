@@ -7,5 +7,5 @@
 import type { ToolGroup } from '../enums';
 
 export type UpdateConversationToolGroupsRequest = {
-  groups: ToolGroup[];
+  groups: ToolGroup[] | Record<string, ToolGroup>;
 };

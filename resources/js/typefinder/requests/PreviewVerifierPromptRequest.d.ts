@@ -12,7 +12,10 @@ export type PreviewVerifierPromptRequest = {
   details?: {
     label: string;
     value: string;
-  }[] | null;
+  }[] | Record<string, {
+    label: string;
+    value: string;
+  }> | null;
   verified: boolean;
   payload_json: string;
   rationale?: string | null;

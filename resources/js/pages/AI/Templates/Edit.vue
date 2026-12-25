@@ -37,7 +37,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { jsonRequest } from '@/lib/http';
 import { dashboard } from '@/routes';
-import type { AiReasoningLevel, ChatTemplatePreviewMode } from '@/typefinder';
+import type {
+    AiReasoningLevel,
+    ChatTemplatePreviewMode,
+    ToolGroup,
+} from '@/typefinder';
 
 const props = defineProps<{
     template: ChatTemplate | null;
@@ -76,7 +80,7 @@ const form = useForm({
 
 const toolGroupOptions = ref<ToolGroupOption[]>([]);
 
-function setToolGroup(value: string, checked: boolean): void {
+function setToolGroup(value: ToolGroup, checked: boolean): void {
     form.tool_groups = checked
         ? [...form.tool_groups.filter((group) => group !== value), value]
         : form.tool_groups.filter((group) => group !== value);

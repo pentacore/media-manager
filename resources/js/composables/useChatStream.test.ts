@@ -95,7 +95,9 @@ describe('useChatStream', () => {
             model: 'm',
             reasoning_label: null,
         };
-        const groups = [{ group: 'media', label: 'Media', source: 'pinned' }];
+        const groups = [
+            { group: 'downloads', label: 'Media', source: 'pinned' },
+        ];
 
         stubFetch(
             sseResponse([
@@ -497,8 +499,8 @@ describe('useChatStream', () => {
                 conversationId: 'c-1',
                 mode: 'executive',
                 override: { provider: 'p', model: 'm', reasoning: null },
-                pinnedToolGroups: ['media'],
-                loadToolGroups: ['files'],
+                pinnedToolGroups: ['downloads'],
+                loadToolGroups: ['requests'],
                 answeredCard: 'card-1',
                 signal: controller.signal,
             });
@@ -523,7 +525,7 @@ describe('useChatStream', () => {
                 message: 'hi',
                 conversation_id: 'c-1',
                 mode: 'executive',
-                load_tool_groups: ['files'],
+                load_tool_groups: ['requests'],
                 answered_card: 'card-1',
             });
         });
@@ -535,7 +537,7 @@ describe('useChatStream', () => {
             await streamChat({
                 ...baseOptions(),
                 override,
-                pinnedToolGroups: ['media'],
+                pinnedToolGroups: ['downloads'],
             });
 
             expect(JSON.parse(requestInit(fetchMock).body as string)).toEqual({
@@ -543,7 +545,7 @@ describe('useChatStream', () => {
                 conversation_id: null,
                 mode: 'advisory',
                 override,
-                pinned_tool_groups: ['media'],
+                pinned_tool_groups: ['downloads'],
             });
         });
 
@@ -554,8 +556,8 @@ describe('useChatStream', () => {
             await streamChat({
                 ...baseOptions(),
                 override: { provider: 'p', model: null, reasoning: 'high' },
-                pinnedToolGroups: ['media', 'files'],
-                loadToolGroups: ['x'],
+                pinnedToolGroups: ['downloads', 'requests'],
+                loadToolGroups: ['playback'],
                 answeredCard: 'card-2',
                 attachments: [file],
             });
@@ -573,10 +575,10 @@ describe('useChatStream', () => {
             expect(form.has('override[model]')).toBe(false);
             expect(form.get('override[reasoning]')).toBe('high');
             expect(form.getAll('pinned_tool_groups[]')).toEqual([
-                'media',
-                'files',
+                'downloads',
+                'requests',
             ]);
-            expect(form.getAll('load_tool_groups[]')).toEqual(['x']);
+            expect(form.getAll('load_tool_groups[]')).toEqual(['playback']);
             expect(form.get('answered_card')).toBe('card-2');
             expect((form.get('attachments[]') as File).name).toBe('a.txt');
         });
@@ -588,7 +590,7 @@ describe('useChatStream', () => {
                 ...baseOptions(),
                 conversationId: 'c-4',
                 override: { provider: 'p', model: 'm', reasoning: null },
-                pinnedToolGroups: ['media'],
+                pinnedToolGroups: ['downloads'],
                 attachments: [new File(['a'], 'a.txt')],
             });
 
