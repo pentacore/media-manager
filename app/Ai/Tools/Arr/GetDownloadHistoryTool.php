@@ -56,7 +56,7 @@ class GetDownloadHistoryTool extends BaseTool
         $client = resolve(ArrConnections::class)->client($serviceConnection);
 
         $page = max(1, (int) ($args['page'] ?? 1));
-        $pageSize = max(1, min(self::MAX_PAGE_SIZE, (int) ($args['page_size'] ?? self::DEFAULT_PAGE_SIZE)));
+        $pageSize = clamp((int) ($args['page_size'] ?? self::DEFAULT_PAGE_SIZE), 1, self::MAX_PAGE_SIZE);
 
         $params = [
             'page' => $page,

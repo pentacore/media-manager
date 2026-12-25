@@ -1,3 +1,9 @@
+## [1.66.6](https://github.com/pentacore/media-manager/compare/v1.66.5...v1.66.6) (2026-12-25)
+
+### Bug Fixes
+
+* **deps:** bump web-token/jwt-library to 4.2.10 ([6a0d484](https://github.com/pentacore/media-manager/commit/6a0d484f8be3f44d5d97ec457454f976fbd28d13))
+
 ## [1.66.5](https://github.com/pentacore/media-manager/compare/v1.66.4...v1.66.5) (2026-12-07)
 
 ## [1.66.4](https://github.com/pentacore/media-manager/compare/v1.66.3...v1.66.4) (2026-12-07)

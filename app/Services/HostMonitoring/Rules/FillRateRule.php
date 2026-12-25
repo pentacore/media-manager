@@ -202,7 +202,7 @@ final readonly class FillRateRule implements ReportRule
     private function eta(float $hours): string
     {
         return match (true) {
-            $hours < 1 => sprintf('%d min', min(59, max(1, (int) round($hours * 60)))),
+            $hours < 1 => sprintf('%d min', clamp((int) round($hours * 60), 1, 59)),
             $hours < 48 => sprintf('%d h', (int) round($hours)),
             default => sprintf('%d d', (int) round($hours / 24)),
         };
