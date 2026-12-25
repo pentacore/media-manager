@@ -27,4 +27,4 @@ overrides:
     vite: 'npm:@voidzero-dev/vite-plus-core@8.4.4001'
 
 minimumReleaseAgeExclude:
-    - '@pentacore/vite-plugin-laravel-typefinder@8.9.8'
+    - '@pentacore/vite-plugin-laravel-typefinder@8.9.10'
