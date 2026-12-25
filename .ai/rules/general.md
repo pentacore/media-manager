@@ -32,7 +32,9 @@ Work that runs alongside other work gets its own git worktree under `.worktrees/
 ## Know the Sail quirks
 - Paratest takes one path per run. Use `--testsuite=Feature,Unit` for the whole non-browser suite.
 - Regenerate Wayfinder with `php artisan wayfinder:generate --with-form`, because the Vite plugin uses `formVariants`. Without the flag, `types:check` loses the `.form()` typings.
-- A fresh `pnpm install` (after deleting `node_modules`, or a Playwright upgrade) loses the Playwright browser inside `node_modules`, so run `pnpm exec playwright install chromium` after it.
+- Run `pnpm exec playwright install chromium` after a Playwright upgrade. The browser lives in pnpm's shared virtual store, so every worktree on the same Playwright version uses one copy and it survives deleting `node_modules`.
+- All worktrees share one pnpm virtual store (`virtualStoreType: global`). A package that imports something it does not declare gets the main checkout's copy locally and fails the build in CI. Declare the missing dependency under `packageExtensions` in `pnpm-workspace.yaml`.
+- Never edit files under `node_modules` to debug: they are shared with every other worktree.
 
 (owner's rule, 2026-11-23)
 
