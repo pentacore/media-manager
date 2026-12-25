@@ -6,6 +6,6 @@
 
 export type ExecuteManualImportRequest = {
   download_id: string;
-  excluded_paths?: string[] | null;
+  excluded_paths?: string[] | Record<string, string> | null;
   service_connection_id: number;
 };

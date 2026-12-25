@@ -8,7 +8,7 @@ export type BulkLibraryActionRequest = {
   service: 'sonarr' | 'radarr';
   service_connection_id: number;
   origin?: 'seasonal_anime' | null;
-  ids: number[];
+  ids: number[] | Record<string, number>;
   action: 'monitor' | 'unmonitor' | 'quality_profile' | 'search' | 'delete';
   quality_profile_id?: number | null;
   delete_files?: boolean;

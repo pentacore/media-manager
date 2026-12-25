@@ -5,5 +5,5 @@
 // ───────────────────────────────────────────────────────────────────────
 
 export type BulkDestroyAiModelPriceRequest = {
-  ids: number[];
+  ids: number[] | Record<string, number>;
 };
