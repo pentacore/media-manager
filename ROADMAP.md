@@ -89,11 +89,6 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   `@voidzero-dev/vite-plus-core` version). Dependabot ignores
   `@vitest/coverage-v8` too: pin it to the Vitest version that release bundles,
   or Vite+ refuses to run the tests.
-- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): unblocked, since phpredis 6.4.0 (the
-  first release that compiles against 8.6) is stable. Move in a pull request of its
-  own and pin the production image to phpredis 6.4.0 or later. Sail drops
-  `php8.6-swoole` (not packaged as of 2026-12-07; Octane runs on FrankenPHP). The issue
-  lists every file the move touches.
 
 ## Maybe in the future
 

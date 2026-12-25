@@ -222,7 +222,7 @@ class AiSettings
         $stored = $this->appSettings->get(self::CHAT_MAX_ATTACHMENTS_KEY);
         $value = $stored === null ? (int) config('mediamanager.ai.chat_max_attachments', 3) : (int) $stored;
 
-        return max(self::CHAT_MAX_ATTACHMENTS_FLOOR, min(self::CHAT_MAX_ATTACHMENTS_CEILING, $value));
+        return clamp($value, self::CHAT_MAX_ATTACHMENTS_FLOOR, self::CHAT_MAX_ATTACHMENTS_CEILING);
     }
 
     /**
@@ -745,7 +745,7 @@ class AiSettings
     {
         $stored = $this->appSettings->get($key) ?? $default;
 
-        return max(0.0, min(1.0, (float) $stored));
+        return clamp((float) $stored, 0.0, 1.0);
     }
 
     /**

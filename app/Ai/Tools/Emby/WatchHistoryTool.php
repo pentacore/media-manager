@@ -30,8 +30,8 @@ class WatchHistoryTool extends BaseTool
     protected function execute(Request $request): array
     {
         $args = $request->toArray();
-        $sinceDays = max(1, min(365, (int) ($args['since_days'] ?? 30)));
-        $limit = max(1, min(100, (int) ($args['limit'] ?? 50)));
+        $sinceDays = clamp((int) ($args['since_days'] ?? 30), 1, 365);
+        $limit = clamp((int) ($args['limit'] ?? 50), 1, 100);
 
         $entries = EmbyActivity::with('embyUserLink:id,emby_username')
             ->where('action', 'played')

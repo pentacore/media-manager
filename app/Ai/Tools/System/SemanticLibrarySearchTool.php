@@ -40,7 +40,7 @@ class SemanticLibrarySearchTool extends BaseTool
             return ['error' => 'empty_query', 'message' => 'query is required.'];
         }
 
-        $limit = max(1, min(25, (int) ($args['limit'] ?? 10)));
+        $limit = clamp((int) ($args['limit'] ?? 10), 1, 25);
         $kind = in_array($args['kind'] ?? null, ['movie', 'series'], true) ? $args['kind'] : null;
 
         $result = $this->semanticLibrarySearch->search($query, $limit, $kind);

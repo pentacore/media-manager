@@ -92,7 +92,7 @@ test('ci reports backend and frontend lib coverage to codecov without gating on 
 test('ci, the release, sail and both production stages run node 26', function (): void {
     $ci = (string) file_get_contents(base_path('.github/workflows/ci.yml'));
     $release = (string) file_get_contents(base_path('.github/workflows/release.yml'));
-    $sail = (string) file_get_contents(base_path('docker/8.5/Dockerfile'));
+    $sail = (string) file_get_contents(base_path('docker/8.6/Dockerfile'));
     $production = (string) file_get_contents(base_path('docker/production/Dockerfile'));
 
     // Alpine's `nodejs` is the LTS line (24); `nodejs-current` is Node 26.
