@@ -38,6 +38,8 @@ class ResetUserPassword implements ResetsUserPasswords
 
             $user->forceFill([
                 'password' => $input['password'],
+                // Signs out every session; Fortify replaces the remember token.
+                'session_version' => $user->session_version + 1,
             ])->save();
         });
     }

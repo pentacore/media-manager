@@ -100,7 +100,7 @@ test('resetting the password of an unverified account removes the access set up 
     expect($user->hasVerifiedEmail())->toBeTrue()
         ->and(Hash::check('New-Passw0rd!x', (string) $user->password))->toBeTrue()
         ->and($user->embyUserLinks()->exists())->toBeFalse()
-        ->and($user->session_version)->toBe(1);
+        ->and($user->session_version)->toBeGreaterThan(0);
 
     // A session from before the reset has version 0.
     $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('login'));
@@ -111,9 +111,10 @@ test('resetting the password of an unverified account removes the access set up 
     $this->get(route('dashboard'))->assertOk();
 });
 
-test('resetting the password of a verified account keeps its Emby link', function (): void {
+test('resetting the password of a verified account keeps its Emby link and signs out every session', function (): void {
     $user = User::factory()->create();
     EmbyUserLink::factory()->create(['user_id' => $user->id]);
+    $rememberToken = $user->remember_token;
 
     $this->post(route('password.update'), [
         'token' => Password::createToken($user),
@@ -123,7 +124,11 @@ test('resetting the password of a verified account keeps its Emby link', functio
     ])->assertRedirect(route('login'));
 
     expect($user->refresh()->embyUserLinks()->exists())->toBeTrue()
-        ->and($user->session_version)->toBe(0);
+        ->and($user->remember_token)->not->toBe($rememberToken);
+
+    // A session from before the reset has version 0.
+    $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->assertGuest();
 });
 
 test('resetting the password of an unverified account ends its Authentik link but keeps 2FA', function (): void {
