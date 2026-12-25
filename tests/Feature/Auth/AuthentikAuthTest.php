@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Actions\FindOrCreateSsoUser;
 use App\Enums\UserRole;
+use App\Models\EmbyUserLink;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
@@ -175,4 +179,76 @@ test('authentik callback finds an account whatever the case of its email', funct
     $this->get(route('auth.authentik.callback'))->assertRedirect(route('dashboard'));
 
     expect(User::query()->sole()->id)->toBe($existing->id);
+});
+
+test('authentik takes an unverified account over from whoever created it', function (): void {
+    $user = User::factory()->unverified()->create([
+        'email' => 'owner@example.com',
+        'role' => UserRole::Member,
+        'webhook_url' => 'https://hooks.example.com/creator',
+    ]);
+    EmbyUserLink::factory()->create(['user_id' => $user->id]);
+    $user->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
+    $rememberToken = $user->remember_token;
+
+    mockSocialiteUser(id: 'auth-owner', email: 'owner@example.com', name: 'Owner');
+    $this->get(route('auth.authentik.callback'))->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+    $user->refresh();
+    expect($user->sso_id)->toBe('auth-owner')
+        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->role)->toBe(UserRole::Member)
+        ->and($user->password)->toBeNull()
+        ->and($user->two_factor_secret)->toBeNull()
+        ->and($user->two_factor_confirmed_at)->toBeNull()
+        ->and($user->webhook_url)->toBeNull()
+        ->and($user->remember_token)->not->toBe($rememberToken)
+        ->and($user->embyUserLinks()->exists())->toBeFalse();
+    $this->assertDatabaseHas('activity_logs', ['action' => 'user.access_revoked']);
+
+    // The owner's own new session goes on working.
+    $this->get(route('auth.set-password'))->assertOk();
+});
+
+test('a session from before the takeover is signed out', function (): void {
+    $user = User::factory()->unverified()->create(['email' => 'owner@example.com']);
+    $this->post(route('login.store'), ['email' => 'owner@example.com', 'password' => 'password']);
+    $this->assertAuthenticatedAs($user);
+
+    // The owner signs in through Authentik from another browser.
+    resolve(FindOrCreateSsoUser::class)->execute('authentik', 'auth-owner', 'owner@example.com', 'Owner', emailVerified: true);
+    Auth::forgetGuards();
+
+    $this->get(route('auth.set-password'))->assertRedirect(route('login'));
+    $this->assertGuest();
+});
+
+test('authentik keeps the sign-in methods of a verified account it links', function (): void {
+    $user = User::factory()->create(['email' => 'owner@example.com']);
+    EmbyUserLink::factory()->create(['user_id' => $user->id]);
+
+    mockSocialiteUser(id: 'auth-owner', email: 'owner@example.com', name: 'Owner');
+    $this->get(route('auth.authentik.callback'))->assertRedirect(route('dashboard'));
+
+    $user->refresh();
+    expect($user->password)->not->toBeNull()
+        ->and($user->session_version)->toBe(0)
+        ->and($user->embyUserLinks()->exists())->toBeTrue();
+});
+
+test('an invite from before the takeover can no longer set a password', function (): void {
+    $user = User::factory()->unverified()->create(['email' => 'owner@example.com', 'password' => null, 'invite_accepted_at' => null]);
+    $inviteUrl = URL::temporarySignedRoute('auth.invite.accept', now()->addHours(48), ['user' => $user->id]);
+    $this->get($inviteUrl)->assertRedirect(route('auth.set-password'));
+
+    resolve(FindOrCreateSsoUser::class)->execute('authentik', 'auth-owner', 'owner@example.com', 'Owner', emailVerified: true);
+
+    // The invite that was already open in this browser, then the link itself.
+    $this->post(route('auth.set-password.store'), ['password' => 'New-Passw0rd!x', 'password_confirmation' => 'New-Passw0rd!x'])
+        ->assertRedirect(route('login'));
+    $this->get($inviteUrl)->assertRedirect(route('login'));
+
+    $this->assertGuest();
+    expect($user->refresh()->password)->toBeNull();
 });

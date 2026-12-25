@@ -50,6 +50,7 @@ use Override;
  * @property string|null $webhook_url
  * @property string|null $webhook_secret
  * @property CarbonImmutable|null $invite_accepted_at
+ * @property int $session_version
  * @property-read Collection<int, ActivityLog> $activityLogs
  * @property-read int|null $activity_logs_count
  * @property-read Collection<int, ChatTemplate> $chatTemplates
@@ -85,7 +86,7 @@ use Override;
  * @mixin \Eloquent
  */
 #[Fillable(['name', 'email', 'password', 'sso_provider', 'sso_id', 'role', 'avatar_url', 'preferences', 'ntfy_topic', 'discord_webhook_url', 'telegram_chat_id', 'webhook_url', 'webhook_secret', 'invite_accepted_at'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'discord_webhook_url', 'webhook_url', 'webhook_secret'])]
+#[Hidden(['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'discord_webhook_url', 'webhook_url', 'webhook_secret'])]
 #[ObservedBy(UserObserver::class)]
 class User extends Authenticatable implements MustVerifyEmail
 {
