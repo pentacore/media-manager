@@ -32,7 +32,9 @@ RUN composer install \
         --no-progress
 
 # Cache the pnpm layer, installing the pnpm version that package.json's
-# packageManager field pins.
+# packageManager field pins. The image has one install and nothing to share,
+# so it keeps pnpm's default layout instead of the global virtual store.
+ENV PNPM_CONFIG_VIRTUAL_STORE_TYPE=project
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
     && pnpm install --frozen-lockfile
