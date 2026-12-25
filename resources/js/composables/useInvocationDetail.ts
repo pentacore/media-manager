@@ -122,8 +122,6 @@ export function useInvocationDetail(
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => {
-                    assigning.value = false;
-
                     // Re-read the run only while the dialog still shows it:
                     // the admin may have closed it, or opened another run,
                     // while the assignment saved.
@@ -132,7 +130,8 @@ export function useInvocationDetail(
                         void openDetail({ id: recordId });
                     }
                 },
-                onError: () => {
+                // Also after a 5xx or a dropped connection.
+                onFinish: () => {
                     assigning.value = false;
                 },
             },

@@ -447,3 +447,15 @@ test('the agent is prompted with the shared decision prompt', function (): void 
 
     DecisionAgent::assertPrompted(fn ($prompt): bool => $prompt->prompt === DecisionPrompt::build('sonarr', 'Grab', $payload));
 });
+
+test('the same series id on two connections is two subjects', function (): void {
+    DecisionAgent::fake(['summary one', 'summary two']);
+    $payload = ['eventType' => 'Grab', 'series' => ['id' => 42]];
+
+    foreach (ServiceConnection::factory()->sonarr()->count(2)->create() as $connection) {
+        $event = WebhookEvent::factory()->create(['service_connection_id' => $connection->id]);
+        app()->call([new RunDecisionAgent($event->id, 'sonarr', 'Grab', $payload, $connection->id), 'handle']);
+    }
+
+    expect(AgentDecision::count())->toBe(2);
+});

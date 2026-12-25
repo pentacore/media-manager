@@ -384,3 +384,9 @@ test('a failed health ping stores one fixed sentence per kind of HTTP failure an
     'server error' => [503, 'Upstream internal-host.lan:8080 is down', 'HTTP 503: the service reported a server error.'],
     'a 200 that is not JSON data' => [200, '<html>Sign in to internal-host.lan</html>', 'HTTP 200: Radarr answered with a body that is not JSON data.'],
 ]);
+
+test('the job outlasts every retry of a client that keeps timing out', function (): void {
+    // Three attempts of 15 s: a shorter job was killed before it could record
+    // the service as down.
+    expect(new PingServiceHealth(ServiceConnection::factory()->sonarr()->create())->timeout)->toBeGreaterThan(3 * 15);
+});

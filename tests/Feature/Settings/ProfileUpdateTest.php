@@ -30,6 +30,7 @@ test('profile information can be updated', function (): void {
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'current_password' => 'password',
         ]);
 
     $response
@@ -119,4 +120,39 @@ test('an admin can delete their account while another admin remains', function (
 
     $this->assertGuest();
     expect($admin->fresh())->toBeNull();
+});
+
+test('changing the email needs the current password', function (array $password): void {
+    $user = User::factory()->create(['email' => 'owner@example.com']);
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'other@example.com', ...$password])
+        ->assertSessionHasErrors('current_password');
+
+    expect($user->refresh()->email)->toBe('owner@example.com')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+})->with([
+    'missing' => [[]],
+    'wrong' => [['current_password' => 'not-the-password']],
+]);
+
+test('an account without a password cannot change its email', function (): void {
+    $user = User::factory()->create(['email' => 'owner@example.com', 'password' => null]);
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'other@example.com', 'current_password' => 'anything'])
+        ->assertSessionHasErrors('current_password');
+
+    expect($user->refresh()->email)->toBe('owner@example.com');
+});
+
+test('the same email in other capitals needs no password', function (): void {
+    $user = User::factory()->create(['email' => 'owner@example.com']);
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'Owner@Example.com'])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->name)->toBe('Test User')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
 });

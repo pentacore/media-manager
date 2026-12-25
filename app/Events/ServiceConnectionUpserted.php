@@ -36,9 +36,6 @@ class ServiceConnectionUpserted implements ShouldBroadcast
      */
     public function broadcastWith(): array
     {
-        $version = $this->serviceConnection->version;
-        $latest = $this->serviceConnection->latest_version;
-
         return [
             'id' => $this->serviceConnection->id,
             'type' => $this->serviceConnection->type->value,
@@ -47,9 +44,9 @@ class ServiceConnectionUpserted implements ShouldBroadcast
             'is_active' => $this->serviceConnection->is_active,
             'health_status' => ($this->serviceConnection->health_status ?? HealthStatus::Unknown)->value,
             'health_message' => $this->serviceConnection->health_message,
-            'version' => $version,
-            'latest_version' => $latest,
-            'update_available' => $version !== null && $latest !== null && $version !== $latest,
+            'version' => $this->serviceConnection->version,
+            'latest_version' => $this->serviceConnection->latest_version,
+            'update_available' => $this->serviceConnection->updateAvailable(),
             'last_seen_at' => $this->serviceConnection->last_seen_at?->toISOString(),
         ];
     }

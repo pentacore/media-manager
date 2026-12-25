@@ -130,9 +130,11 @@ class EmbyLinkController extends Controller
             }
 
             // Synthesize a placeholder email so the user record satisfies
-            // the unique-email constraint without colliding. Admin can
+            // the unique-email constraint. It carries the Emby id because
+            // names collide once stripped ("Anna.B" and "annab"), and a match
+            // below links this Emby login to the account it finds. Admin can
             // edit it after the import.
-            $email = sprintf('emby+%s@local.invalid', strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $embyName)));
+            $email = strtolower(sprintf('emby+%s-%s@local.invalid', preg_replace('/[^A-Za-z0-9]/', '', (string) $embyName), $embyId));
 
             $user = User::query()->where('email', $email)->first();
 

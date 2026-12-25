@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Bazarr;
 
+use App\Rules\LanguageCode;
 use App\Services\Bazarr\BazarrClient;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ final class OperationRequest extends FormRequest
             'media_type' => ['required', 'in:episode,movie'],
             'media_id' => ['required', 'integer', 'min:1'],
             'target_fingerprint' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
-            'language' => ['required_if:operation,download_best', 'nullable', 'string', 'regex:/^[a-z]{2,3}(?:-[a-z0-9]+)?$/D'],
+            'language' => ['required_if:operation,download_best', 'nullable', 'string', new LanguageCode],
             'forced' => ['required_if:operation,download_best', 'nullable', 'boolean'],
             'hearing_impaired' => ['required_if:operation,download_best', 'nullable', 'boolean'],
             'candidate_fingerprint' => ['required_if:operation,download_exact', 'nullable', 'string', 'regex:/^[a-f0-9]{64}$/D'],

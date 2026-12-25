@@ -131,7 +131,8 @@ test('an approved remove_HI modification executes against Bazarr', function (): 
             'sonarrSeriesId' => 101,
             'sonarrEpisodeId' => 701,
             'title' => 'Frieren S01E01',
-            'subtitles' => [[
+            // An embedded track, listed first, has no path.
+            'subtitles' => [['code3' => 'eng', 'path' => null, 'forced' => false, 'hi' => false], [
                 'code3' => 'swe',
                 'path' => '/private/anime/Frieren S01E01.sv.srt',
                 'forced' => false,

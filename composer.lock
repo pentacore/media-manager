@@ -4136,16 +4136,16 @@
         },
         {
             "name": "pentacore/laravel-typefinder",
-            "version": "8.9.3",
+            "version": "8.9.10",
             "source": {
                 "type": "git",
                 "url": "https://github.com/pentacore/Laravel-Typefinder.git",
-                "reference": "4d8fe0215565d59a16405b7853379c8e59c79008"
+                "reference": "bff75358ba2453e0602da83256c259bb1c6487cf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/4d8fe0215565d59a16405b7853379c8e59c79008",
-                "reference": "4d8fe0215565d59a16405b7853379c8e59c79008",
+                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/bff75358ba2453e0602da83256c259bb1c6487cf",
+                "reference": "bff75358ba2453e0602da83256c259bb1c6487cf",
                 "shasum": ""
             },
             "require": {
@@ -4207,8 +4207,8 @@
                 "issues": "https://github.com/pentacore/laravel-typefinder/issues",
                 "source": "https://github.com/pentacore/laravel-typefinder"
             },
-            "time": "2026-12-25T13:05:05+00:00",
-            "published-time": "2026-12-25T13:05:09+00:00"
+            "time": "2026-12-25T20:46:03+00:00",
+            "published-time": "2026-12-25T20:46:09+00:00"
         },
         {
             "name": "php-http/client-common",

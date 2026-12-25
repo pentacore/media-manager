@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\ActionRequest;
 use App\Models\ServiceConnection;
 use App\Services\Arr\RemoveStuckDownloadActions;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
@@ -152,4 +153,53 @@ test('throws for the wrong action type', function (): void {
 
     expect(fn (): array => resolve(RemoveStuckDownloadActions::class)->execute($request))
         ->toThrow(InvalidArgumentException::class);
+});
+
+test('a pack whose other rows went with the first removal still succeeds', function (): void {
+    Http::fake([
+        'sonarr.local:8989/api/v3/queue?*' => Http::response(['records' => [
+            ['id' => 55, 'downloadId' => 'dl-1'],
+            ['id' => 56, 'downloadId' => 'dl-1'],
+        ]]),
+        'sonarr.local:8989/api/v3/queue/55*' => Http::response(null, 200),
+        'sonarr.local:8989/api/v3/queue/56*' => Http::response(['message' => 'NotFound'], 404),
+    ]);
+
+    $result = resolve(RemoveStuckDownloadActions::class)->execute(ActionRequest::factory()->create([
+        'type' => 'remove_stuck_download',
+        'target_service' => 'sonarr',
+        'payload' => ['service' => 'sonarr', 'download_id' => 'dl-1'],
+    ]));
+
+    expect($result['removed'])->toBe(2);
+});
+
+test('a missing first row still fails the action', function (): void {
+    Http::fake([
+        'sonarr.local:8989/api/v3/queue?*' => Http::response(['records' => [['id' => 55, 'downloadId' => 'dl-1']]]),
+        'sonarr.local:8989/api/v3/queue/55*' => Http::response(['message' => 'NotFound'], 404),
+    ]);
+
+    resolve(RemoveStuckDownloadActions::class)->execute(ActionRequest::factory()->create([
+        'type' => 'remove_stuck_download',
+        'target_service' => 'sonarr',
+        'payload' => ['service' => 'sonarr', 'download_id' => 'dl-1'],
+    ]));
+})->throws(RequestException::class);
+
+test('a download past the first page of the queue is found', function (): void {
+    $firstPage = array_map(static fn (int $id): array => ['id' => $id, 'downloadId' => 'other'], range(1000, 1199));
+    Http::fake([
+        'sonarr.local:8989/api/v3/queue?page=1&*' => Http::response(['records' => $firstPage]),
+        'sonarr.local:8989/api/v3/queue?page=2&*' => Http::response(['records' => [['id' => 55, 'downloadId' => 'dl-1']]]),
+        'sonarr.local:8989/api/v3/queue/55*' => Http::response(null, 200),
+    ]);
+
+    $result = resolve(RemoveStuckDownloadActions::class)->execute(ActionRequest::factory()->create([
+        'type' => 'remove_stuck_download',
+        'target_service' => 'sonarr',
+        'payload' => ['service' => 'sonarr', 'download_id' => 'dl-1'],
+    ]));
+
+    expect($result['removed'])->toBe(1);
 });

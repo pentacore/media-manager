@@ -386,12 +386,15 @@ const importError = ref<string | null>(null);
 const importCandidates = ref<ManualImportCandidate[]>([]);
 const importSubmitting = ref(false);
 const importSelected = ref<Set<string>>(new Set());
+/** Bumped per open and close, so a late answer never fills another row's dialog. */
+let importLoadSeq = 0;
 
 function openManualImport(row: QueueRow): void {
     if (!row.download_id) {
         return;
     }
 
+    const seq = ++importLoadSeq;
     importingRow.value = row;
     importCandidates.value = [];
     importSelected.value = new Set();
@@ -415,6 +418,10 @@ function openManualImport(row: QueueRow): void {
         .then(async (response) => {
             const body = await response.json();
 
+            if (seq !== importLoadSeq) {
+                return;
+            }
+
             if (!response.ok) {
                 importError.value =
                     body.error ?? `Request failed (${response.status})`;
@@ -430,11 +437,17 @@ function openManualImport(row: QueueRow): void {
             );
         })
         .catch((error: unknown) => {
+            if (seq !== importLoadSeq) {
+                return;
+            }
+
             importError.value =
                 error instanceof Error ? error.message : 'Network error';
         })
         .finally(() => {
-            importLoading.value = false;
+            if (seq === importLoadSeq) {
+                importLoading.value = false;
+            }
         });
 }
 
@@ -443,6 +456,8 @@ function closeManualImport(): void {
         return;
     }
 
+    importLoadSeq++;
+    importLoading.value = false;
     importingRow.value = null;
     importCandidates.value = [];
     importError.value = null;

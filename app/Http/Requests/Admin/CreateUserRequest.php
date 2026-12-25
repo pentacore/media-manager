@@ -6,6 +6,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Concerns\PasswordValidationRules;
 use App\Enums\UserRole;
+use App\Http\Requests\Concerns\LowercasesEmail;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ConditionalRules;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 
 class CreateUserRequest extends FormRequest
 {
+    use LowercasesEmail;
     use PasswordValidationRules;
 
     /**

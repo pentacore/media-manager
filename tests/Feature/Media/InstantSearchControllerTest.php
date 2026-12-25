@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ServiceType;
 use App\Models\IndexedMovie;
 use App\Models\IndexedSeries;
 use App\Models\ServiceConnection;
@@ -73,4 +74,19 @@ test('returns matching series and movies as flat hits', function (): void {
         ->assertJsonPath('movies.0.id', 22)
         ->assertJsonPath('movies.0.title', 'Found Movie')
         ->assertJsonPath('movies.0.kind', 'movie');
+});
+
+test("only the active connection's titles are returned", function (): void {
+    ServiceConnection::factory()->sonarr()->count(2)->create();
+    $active = ServiceConnection::findActive(ServiceType::Sonarr);
+    $other = ServiceConnection::query()->whereKeyNot($active->id)->sole();
+
+    IndexedSeries::factory()->for($active, 'serviceConnection')->create(['sonarr_id' => 11, 'title' => 'Found Here']);
+    IndexedSeries::factory()->for($other, 'serviceConnection')->create(['sonarr_id' => 11, 'title' => 'Found Elsewhere']);
+
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('media.search.instant', ['q' => 'Found']))
+        ->assertOk()
+        ->assertJsonCount(1, 'series')
+        ->assertJsonPath('series.0.title', 'Found Here');
 });

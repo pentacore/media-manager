@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,6 +23,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\DatabaseNotificationCollection;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Override;
 
@@ -48,6 +50,7 @@ use Override;
  * @property string|null $webhook_url
  * @property string|null $webhook_secret
  * @property CarbonImmutable|null $invite_accepted_at
+ * @property int $session_version
  * @property-read Collection<int, ActivityLog> $activityLogs
  * @property-read int|null $activity_logs_count
  * @property-read Collection<int, ChatTemplate> $chatTemplates
@@ -83,7 +86,7 @@ use Override;
  * @mixin \Eloquent
  */
 #[Fillable(['name', 'email', 'password', 'sso_provider', 'sso_id', 'role', 'avatar_url', 'preferences', 'ntfy_topic', 'discord_webhook_url', 'telegram_chat_id', 'webhook_url', 'webhook_secret', 'invite_accepted_at'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'discord_webhook_url', 'webhook_url', 'webhook_secret'])]
+#[Hidden(['password', 'session_version', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'discord_webhook_url', 'webhook_url', 'webhook_secret'])]
 #[ObservedBy(UserObserver::class)]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -110,6 +113,23 @@ class User extends Authenticatable implements MustVerifyEmail
             'webhook_url' => 'encrypted',
             'webhook_secret' => 'encrypted',
         ];
+    }
+
+    /**
+     * Fortify lowercases the address typed at sign-in and looks it up as is,
+     * so an account stored with capitals could never sign in.
+     */
+    public static function normalizeEmail(string $email): string
+    {
+        return Str::lower(trim($email));
+    }
+
+    /**
+     * @return Attribute<string, string>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::set(static fn (string $value): string => self::normalizeEmail($value));
     }
 
     /**

@@ -198,13 +198,14 @@ class AiUsageReporting
             ->latest('ai_usage_records.created_at')
             ->limit($limit)
             ->get()
-            // The DB driver returns created_at as a naive timestamp string;
+            // The DB driver returns created_at as a naive timestamp string on
+            // the app-timezone wall clock Eloquent writes;
             // serialize it as an ISO 8601 UTC value so the browser can
             // convert it to the viewer's local timezone instead of treating
             // it as already-local.
             ->map(function (object $row): object {
                 if (isset($row->created_at) && is_string($row->created_at)) {
-                    $row->created_at = CarbonImmutable::parse($row->created_at, 'UTC')
+                    $row->created_at = CarbonImmutable::parse($row->created_at, config()->string('app.timezone'))->utc()
                         ->toIso8601String();
                 }
 
@@ -282,7 +283,7 @@ class AiUsageReporting
                         + ai_usage_records.completion_tokens * COALESCE(ai_usage_records.output_per_mtok, ai_model_prices.output_per_mtok, 0)
                         + ai_usage_records.cache_read_input_tokens * COALESCE(ai_usage_records.cache_read_per_mtok, ai_model_prices.cache_read_per_mtok, 0)
                         + ai_usage_records.cache_write_input_tokens * COALESCE(ai_usage_records.cache_write_per_mtok, ai_model_prices.cache_write_per_mtok, 0)
-                        + ai_usage_records.reasoning_tokens * COALESCE(ai_usage_records.reasoning_per_mtok, ai_model_prices.reasoning_per_mtok, 0)
+                        + ai_usage_records.reasoning_tokens * '.ModelPriceLookup::REASONING_RATE_SQL.'
                     ) / 1000000.0
                     + ai_usage_records.search_units * COALESCE(ai_usage_records.search_unit_per_k, ai_model_prices.search_unit_per_k, 0) / 1000.0
                 ',

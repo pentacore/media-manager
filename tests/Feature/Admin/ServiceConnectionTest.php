@@ -1221,5 +1221,6 @@ test('a connection test against a login page fails instead of reporting success'
         ->postJson(route('admin.connections.test'), ['type' => 'sonarr', 'url' => 'http://sonarr.local:8989', 'api_key' => 'k'])
         ->assertUnprocessable()
         ->assertJsonPath('success', false)
-        ->assertJsonPath('message', 'Connection failed: Sonarr answered with a body that is not JSON data.');
+        ->assertJsonPath('message', 'Connection failed: Sonarr answered with a body that is not JSON data.')
+        ->assertJsonPath('errors.connection.0', 'Connection failed: Sonarr answered with a body that is not JSON data.');
 });

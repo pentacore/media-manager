@@ -57,6 +57,14 @@ class EmbyActivity extends Model
     use MassPrunable;
 
     /**
+     * Matches a row that is one play. A session keeps one row whose `action`
+     * moves from played to stopped or finished, so `action = 'played'` alone
+     * finds only the sessions still running. Marking an item as watched stores
+     * a `sessionless:` row, which is not a play.
+     */
+    public const string PLAY_SQL = "(action IN ('played', 'stopped', 'finished') AND (play_session_id IS NULL OR play_session_id NOT LIKE 'sessionless:%'))";
+
+    /**
      * @return BelongsTo<EmbyUserLink, $this>
      */
     public function embyUserLink(): BelongsTo

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Statistics;
 
 use App\Enums\TimeWindow;
+use App\Models\EmbyActivity;
 use App\Models\EmbyUserLink;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -144,7 +145,7 @@ class StatisticsRepository
 
     /**
      * Most-played titles in the window, computed live from
-     * `emby_activities` (played actions only), grouped by the title we'd
+     * `emby_activities` (one per session), grouped by the title we'd
      * display: the series title for episodes, else the media title.
      *
      * @return list<array{title: string, media_type: string, plays: int}>
@@ -154,7 +155,7 @@ class StatisticsRepository
         $since = $timeWindow->cutoff() ?? CarbonImmutable::createFromTimestampUTC(0);
 
         return array_values(DB::table('emby_activities')
-            ->where('action', 'played')
+            ->whereRaw(EmbyActivity::PLAY_SQL)
             ->where('created_at', '>=', $since)
             ->selectRaw('COALESCE(series_title, media_title) AS title, media_type, COUNT(*) AS plays')
             ->groupBy('title', 'media_type')
@@ -215,7 +216,7 @@ class StatisticsRepository
     /**
      * 7×24 matrix of play counts indexed by ISO weekday (1=Mon .. 7=Sun)
      * then hour-of-day (0..23), in the application timezone. Computed live
-     * from `emby_activities` (played actions only). `created_at` is a
+     * from `emby_activities` (one per session). `created_at` is a
      * zoneless timestamp holding the app-timezone wall clock Eloquent
      * writes, so the weekday and hour are read straight off it.
      *
@@ -232,7 +233,7 @@ class StatisticsRepository
         }
 
         $rows = DB::table('emby_activities')
-            ->where('action', 'played')
+            ->whereRaw(EmbyActivity::PLAY_SQL)
             ->where('created_at', '>=', $since)
             ->selectRaw('EXTRACT(isodow FROM created_at)::int AS weekday, EXTRACT(hour FROM created_at)::int AS hour, COUNT(*) AS plays')
             ->groupByRaw('1, 2')

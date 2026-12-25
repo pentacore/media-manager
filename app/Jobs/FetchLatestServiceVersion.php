@@ -83,9 +83,9 @@ class FetchLatestServiceVersion implements ShouldQueue
 
         // Notify only when this is a *newly* discovered upgrade. We require the
         // installed version to be known (otherwise we can't tell it's an upgrade)
-        // and the GitHub-reported tag to differ from both the previous tag (no
-        // re-spam) and the installed version.
-        if ($current === null || $latest === $current || $latest === $previousLatest) {
+        // and the GitHub-reported tag to differ from the previous tag (no
+        // re-spam) and to be newer than the installed version.
+        if ($current === null || $latest === $previousLatest || ! $this->serviceConnection->updateAvailable()) {
             return;
         }
 

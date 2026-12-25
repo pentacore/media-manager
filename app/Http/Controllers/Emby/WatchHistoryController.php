@@ -155,7 +155,9 @@ class WatchHistoryController extends Controller
             ],
                 escape: '\\');
 
-            $builder->lazyById(500)->each(function (EmbyActivity $embyActivity) use ($handle): void {
+            // Not lazyById(): backfilled rows have a newer id than their created_at, so the
+            // id cannot page a list sorted by date. The id only breaks ties between pages.
+            $builder->latest('id')->lazy(500)->each(function (EmbyActivity $embyActivity) use ($handle): void {
                 $duration = $embyActivity->duration_ticks ?? 0;
                 $position = $embyActivity->play_position ?? 0;
                 $completion = $duration > 0 ? round(min(100, $position / $duration * 100), 1) : 0;

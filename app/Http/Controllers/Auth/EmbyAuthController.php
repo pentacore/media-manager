@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\CreateUserWithBootstrapRole;
+use App\Actions\SendVerificationEmail;
 use App\Enums\ServiceType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\EmbyLoginRequest;
@@ -23,7 +24,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 class EmbyAuthController extends Controller
 {
-    public function store(EmbyLoginRequest $embyLoginRequest, CreateUserWithBootstrapRole $createUserWithBootstrapRole): RedirectResponse
+    public function store(EmbyLoginRequest $embyLoginRequest, CreateUserWithBootstrapRole $createUserWithBootstrapRole, SendVerificationEmail $sendVerificationEmail): RedirectResponse
     {
         $connection = ServiceConnection::findActive(ServiceType::Emby);
 
@@ -103,10 +104,6 @@ class EmbyAuthController extends Controller
                     'email' => $email,
                 ]);
 
-                // email_verified_at is guarded against mass assignment, so set
-                // it explicitly — Emby authenticated the user for us.
-                $user->markEmailAsVerified();
-
                 EmbyUserLink::create([
                     'user_id' => $user->id,
                     'emby_user_id' => $embyUserId,
@@ -120,6 +117,10 @@ class EmbyAuthController extends Controller
                 'username' => __('Unable to complete Emby sign-in. Please try again.'),
             ]);
         }
+
+        // Emby vouches for the username, not for the address typed next to it,
+        // so the account stays unverified until its owner follows the link.
+        $sendVerificationEmail->execute($user);
 
         Auth::login($user, remember: true);
 
