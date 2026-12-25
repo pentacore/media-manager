@@ -25,13 +25,15 @@ enum RateLimitPeriod: string
     }
 
     /**
-     * Start of the rolling window ending now, in UTC. Provider rate
+     * Start of the rolling window ending now, on the app clock that
+     * `created_at` is stored in (a bound UTC time would be read as app
+     * time and move the window by the offset). Provider rate
      * limits are rolling (the last 60s/3600s/86400s), unlike
      * FreeUsagePeriod's calendar resets.
      */
     public function windowStart(): CarbonImmutable
     {
-        $now = CarbonImmutable::now('UTC');
+        $now = CarbonImmutable::now();
 
         return match ($this) {
             self::Minute => $now->subMinute(),

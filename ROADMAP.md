@@ -22,6 +22,9 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - `SearchMediaReleasesTool` should reach Whisparr ([#537](https://github.com/pentacore/media-manager/issues/537)).
     - Short-circuit a stuck download that is all samples ([#538](https://github.com/pentacore/media-manager/issues/538)).
     - A multi-download stuck-import verdict ([#539](https://github.com/pentacore/media-manager/issues/539)).
+- **Subtitle translation target** (brainstorm): "Translate" sends Bazarr the source
+  track's own language as the target. It needs a target language in the drawer, the
+  request, the approval payload and the chat tool.
 - **Platform extras** (brainstorm):
     - PWA on iOS (Home Screen install prompt) ([#540](https://github.com/pentacore/media-manager/issues/540)).
     - Onboarding ([#541](https://github.com/pentacore/media-manager/issues/541)).
@@ -73,6 +76,15 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
       before it moved `LastPlayedDate` onto the app clock also sit one offset
       off: re-run `emby:backfill-history` first (it rewrites the same rows), then
       `statistics:backfill` ([#554](https://github.com/pentacore/media-manager/issues/554)).
+- **Audit follow-ups** (2026-12-25), from the bug audit pull request.
+    - Run `statistics:backfill` once after updating. Older rollups count only the
+      sessions that were still playing, count an approval under its old status
+      too, and price reasoning tokens at $0.
+    - Slow Bazarr searches: a provider search has 15 s per attempt and is retried
+      twice. Measure real searches before raising the timeout; one that always
+      needs longer can never succeed today.
+    - A failover answer is stored with the primary model's tier and reasoning
+      level, so its usage row can show a tier that did not answer.
 
 ## Held dependency updates
 

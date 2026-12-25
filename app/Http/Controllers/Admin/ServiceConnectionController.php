@@ -715,9 +715,13 @@ class ServiceConnectionController extends Controller
                 'version' => $version,
             ]);
         } catch (Throwable $throwable) {
+            $message = sprintf('Connection failed: %s', UpstreamErrorText::sanitize($throwable->getMessage()));
+
             return response()->json([
                 'success' => false,
-                'message' => sprintf('Connection failed: %s', UpstreamErrorText::sanitize($throwable->getMessage())),
+                'message' => $message,
+                // useHttp passes a 422's `errors` to the form, nothing else.
+                'errors' => ['connection' => [$message]],
             ], 422);
         }
     }

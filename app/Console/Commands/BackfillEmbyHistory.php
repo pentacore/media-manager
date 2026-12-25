@@ -123,7 +123,7 @@ class BackfillEmbyHistory extends Command
             return $byUsername;
         }
 
-        $byEmail = User::where('email', $userOption)->first();
+        $byEmail = User::where('email', User::normalizeEmail($userOption))->first();
         if ($byEmail !== null) {
             return EmbyUserLink::where('user_id', $byEmail->id)->get();
         }

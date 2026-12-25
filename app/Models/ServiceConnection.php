@@ -159,6 +159,17 @@ class ServiceConnection extends Model
     }
 
     /**
+     * Whether the latest known stable release is newer than the installed one.
+     * A nightly or beta build can be ahead of it, which is not an update.
+     */
+    public function updateAvailable(): bool
+    {
+        return $this->version !== null
+            && $this->latest_version !== null
+            && version_compare(ltrim($this->latest_version, 'v'), ltrim($this->version, 'v'), '>');
+    }
+
+    /**
      * Deterministically ordered so multiple active same-type connections
      * always resolve to the same instance instead of whatever the database
      * returns first. Destructive action executors should prefer

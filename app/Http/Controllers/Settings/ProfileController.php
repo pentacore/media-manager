@@ -27,6 +27,7 @@ class ProfileController extends Controller
 
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
+            'hasPassword' => $user?->password !== null,
             'status' => $request->session()->get('status'),
             'embyLinks' => $user
                 ? $user->embyUserLinks()->latest()->get()->map(fn ($link): array => [
@@ -43,7 +44,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $profileUpdateRequest): RedirectResponse
     {
-        $profileUpdateRequest->user()->fill($profileUpdateRequest->validated());
+        $profileUpdateRequest->user()->fill($profileUpdateRequest->safe()->only(['name', 'email']));
 
         if ($profileUpdateRequest->user()->isDirty('email')) {
             $profileUpdateRequest->user()->email_verified_at = null;

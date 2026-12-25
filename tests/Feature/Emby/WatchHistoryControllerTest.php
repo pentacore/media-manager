@@ -277,3 +277,17 @@ test('totals respect media_type filter', function (): void {
             ->where('totals.total_ticks', 300)
         );
 });
+
+test('the export holds every row once when there are more than one chunk', function (): void {
+    $member = User::factory()->member()->create();
+    $link = EmbyUserLink::factory()->create();
+    EmbyActivity::factory()->count(620)->sequence(fn ($sequence): array => [
+        'media_title' => sprintf('Title %04d', $sequence->index),
+        'created_at' => now()->subMinutes(($sequence->index * 37) % 620),
+    ])->create(['emby_user_link_id' => $link->id]);
+
+    $csv = $this->actingAs($member)->get(route('monitoring.watch-history.export', ['window' => 'all']))->assertOk()->streamedContent();
+
+    preg_match_all('/Title \d{4}/', $csv, $titles);
+    expect($titles[0])->toHaveCount(620)->and(array_unique($titles[0]))->toHaveCount(620);
+});

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Media;
 
+use App\Enums\ServiceType;
 use App\Http\Controllers\Controller;
 use App\Models\IndexedMovie;
 use App\Models\IndexedSeries;
+use App\Models\ServiceConnection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -29,8 +32,8 @@ class InstantSearchController extends Controller
         }
 
         try {
-            $series = IndexedSeries::search($term)->take($limit)->get();
-            $movies = IndexedMovie::search($term)->take($limit)->get();
+            $series = $this->search(IndexedSeries::class, ServiceType::Sonarr, $term, $limit);
+            $movies = $this->search(IndexedMovie::class, ServiceType::Radarr, $term, $limit);
         } catch (Throwable $throwable) {
             Log::warning('InstantSearch query failed.', [
                 'exception' => $throwable::class,
@@ -58,5 +61,32 @@ class InstantSearchController extends Controller
                 'kind' => 'movie',
             ])->all(),
         ]);
+    }
+
+    /**
+     * Only the active connection's titles: a hit carries just the Sonarr or
+     * Radarr id, which the title page looks up on that connection, and ids
+     * overlap between two instances of the same service.
+     *
+     * @template TModel of IndexedSeries|IndexedMovie
+     *
+     * @param  class-string<TModel>  $model
+     * @return Collection<int, TModel>
+     */
+    private function search(string $model, ServiceType $serviceType, string $term, int $limit): Collection
+    {
+        $connection = ServiceConnection::findActive($serviceType);
+
+        if (! $connection instanceof ServiceConnection) {
+            return new Collection;
+        }
+
+        /** @var Collection<int, TModel> $hits */
+        $hits = $model::search($term)
+            ->where('service_connection_id', $connection->id)
+            ->take($limit)
+            ->get();
+
+        return $hits;
     }
 }

@@ -316,3 +316,28 @@ test('write conflicts are surfaced to callers', function (): void {
 
     Http::assertSentCount(1);
 });
+
+test('three-letter language codes reach Bazarr as the two-letter code it looks up', function (string $language, string $sent): void {
+    Http::fake(['bazarr.test/api/movies/subtitles' => Http::response('', 204)]);
+
+    $this->client->downloadBestMovie(84, $language, forced: false, hearingImpaired: false);
+
+    Http::assertSent(fn (Request $request): bool => $request->data()['language'] === $sent);
+})->with([
+    'Swedish, not Swahili' => ['swe', 'sv'],
+    'Japanese' => ['jpn', 'ja'],
+    'bibliographic German' => ['ger', 'de'],
+    'bibliographic Chinese' => ['chi', 'zh'],
+    'Brazilian Portuguese' => ['pob', 'pb'],
+    'Traditional Chinese' => ['zht', 'zt'],
+    'already two letters' => ['zt', 'zt'],
+]);
+
+test('a language without a two-letter code is refused before any request', function (): void {
+    Http::fake();
+
+    expect(fn () => $this->client->downloadBestMovie(84, 'und', forced: false, hearingImpaired: false))
+        ->toThrow(InvalidArgumentException::class);
+
+    Http::assertNothingSent();
+});

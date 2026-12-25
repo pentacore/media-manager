@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Exceptions\SsoEmailCollisionException;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class FindOrCreateSsoUser
 {
@@ -37,7 +38,7 @@ class FindOrCreateSsoUser
         // the email verified: an IdP that allows self-registration with an
         // arbitrary address must not hand over a pre-existing local account
         // (same takeover EmbyAuthController refuses on its login path).
-        $user = User::where('email', $email)->first();
+        $user = User::where('email', User::normalizeEmail($email))->first();
 
         if ($user) {
             throw_unless($emailVerified, SsoEmailCollisionException::class, sprintf(
@@ -47,17 +48,20 @@ class FindOrCreateSsoUser
                 $user->id,
             ));
 
-            $user->update([
-                'sso_provider' => $provider,
-                'sso_id' => $ssoId,
-                'avatar_url' => $avatarUrl ?? $user->avatar_url,
-            ]);
+            DB::transaction(function () use ($user, $provider, $ssoId, $avatarUrl): void {
+                // Nobody has shown they own the address of an unverified
+                // account until now, so whoever created it loses access.
+                if (! $user->hasVerifiedEmail()) {
+                    resolve(RevokeUserAccess::class)->execute($user);
+                    $user->markEmailAsVerified();
+                }
 
-            // The IdP asserted the address verified, so local verification
-            // is redundant.
-            if (! $user->hasVerifiedEmail()) {
-                $user->markEmailAsVerified();
-            }
+                $user->update([
+                    'sso_provider' => $provider,
+                    'sso_id' => $ssoId,
+                    'avatar_url' => $avatarUrl ?? $user->avatar_url,
+                ]);
+            });
 
             return $user;
         }
@@ -76,6 +80,8 @@ class FindOrCreateSsoUser
         // verified; otherwise the normal verification flow applies.
         if ($emailVerified) {
             $user->markEmailAsVerified();
+        } else {
+            resolve(SendVerificationEmail::class)->execute($user);
         }
 
         return $user;

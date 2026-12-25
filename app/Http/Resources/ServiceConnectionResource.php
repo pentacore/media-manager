@@ -50,9 +50,7 @@ class ServiceConnectionResource extends JsonResource
             'health_message' => $this->health_message,
             'version' => $this->version,
             'latest_version' => $this->latest_version,
-            'update_available' => $this->latest_version !== null
-                && $this->version !== null
-                && $this->latest_version !== $this->version,
+            'update_available' => $this->updateAvailable(),
             'last_seen_at' => $this->last_seen_at?->toISOString(),
             'last_seen_human' => $this->last_seen_at?->diffForHumans(),
             'api_key_set' => $this->api_key !== '',

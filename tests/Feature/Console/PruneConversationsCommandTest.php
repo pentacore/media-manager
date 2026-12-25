@@ -116,3 +116,15 @@ test('a stored message naming another file that only matches as a LIKE wildcard 
     expect(ChatAttachment::query()->whereKey($wildcardNamed->id)->exists())->toBeFalse()
         ->and(Storage::disk('local')->exists('chat-attachments/scan_1.png'))->toBeFalse();
 });
+
+test('the sweep keeps an attachment a stored message knows only by its provider file id', function (): void {
+    $user = User::factory()->admin()->create();
+    $conversationId = pruneConversationsConversation($user, now());
+    $referenced = ChatAttachment::factory()->create(['user_id' => $user->id, 'conversation_id' => null, 'provider_file_ids' => ['openai' => 'file-abc']]);
+    ChatAttachment::query()->whereKey($referenced->id)->update(['created_at' => now()->subDays(2)]);
+    pruneConversationsMessage($conversationId, $user, json_encode([['type' => 'provider-image', 'id' => 'file-abc']]));
+
+    $this->artisan('ai:prune-conversations')->assertSuccessful();
+
+    expect(ChatAttachment::query()->whereKey($referenced->id)->exists())->toBeTrue();
+});

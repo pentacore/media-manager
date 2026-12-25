@@ -12,6 +12,7 @@ export type AppSetting = {
 };
 
 export type AppSettingCreate = {
+  key: string;
   value: unknown;
 };
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Middleware\ClientDisconnectedException;
+use App\Http\Middleware\EndRevokedSessions;
 use App\Http\Middleware\EnsureAIEnabled;
 use App\Http\Middleware\EnsurePasswordIsSet;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            EndRevokedSessions::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

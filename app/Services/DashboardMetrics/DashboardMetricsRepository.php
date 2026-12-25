@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\DashboardMetrics;
 
+use App\Models\EmbyActivity;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ class DashboardMetricsRepository
     public function streamSparkline(int $hours = 24, ?CarbonImmutable $now = null): array
     {
         return $this->hourlyCounts(
-            DB::table('emby_activities')->where('action', 'played'),
+            DB::table('emby_activities')->whereRaw(EmbyActivity::PLAY_SQL),
             'created_at',
             $hours,
             $now,

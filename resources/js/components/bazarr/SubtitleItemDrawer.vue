@@ -295,6 +295,7 @@ function search(): void {
         return;
     }
 
+    const generation = capabilityGeneration;
     searchHttp.connection = props.connectionId;
     searchHttp.media_type = props.item.media_type;
     searchHttp.media_id = props.item.media_id;
@@ -302,6 +303,10 @@ function search(): void {
     searchHttp
         .get(SearchController.url(), {
             onSuccess: (response) => {
+                if (generation !== capabilityGeneration) {
+                    return;
+                }
+
                 inspectedItem.value = response.item;
                 candidates.value = response.candidates;
                 history.value = response.history;

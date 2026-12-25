@@ -22,6 +22,11 @@ use Throwable;
 #[Signature('sabnzbd:poll-history')]
 class PollSabnzbdHistory extends Command
 {
+    private const int PAGE_SIZE = 100;
+
+    /** Bounds one sweep of a history that was never read before. */
+    private const int MAX_SLOTS = 5000;
+
     public function handle(ServiceClientFactory $serviceClientFactory): int
     {
         $connections = ServiceConnection::query()
@@ -48,31 +53,24 @@ class PollSabnzbdHistory extends Command
         $cursor = (int) ($settings['last_history_unix'] ?? (Date::now()->subHours(1)->getTimestamp()));
 
         try {
-            $payload = $client->getHistory(0, 100, sinceUnix: $cursor);
+            $slots = $this->finishedSlotsSince($client, $cursor);
         } catch (Throwable $throwable) {
             $this->warn(sprintf('Failed to poll %s: %s', $serviceConnection->name, UrlQueryRedactor::redact($throwable->getMessage())));
 
             return;
         }
 
-        $slots = $payload['slots'] ?? [];
         $newest = $cursor;
 
         foreach ($slots as $slot) {
-            $completed = (int) ($slot['completed'] ?? 0);
-
-            if ($completed <= $cursor) {
-                continue;
-            }
-
             // Per-slot isolation: one malformed slot must not abort the loop
             // after earlier slots were already recorded — the cursor would
             // never advance and every recorded slot would duplicate (rows +
-            // broadcasts) on the next run. Skip the bad slot and keep the
-            // cursor below it so it is retried next sweep.
+            // broadcasts) on the next run. The bad slot is retried next sweep
+            // only while no later one was recorded; it must not hold them back.
             try {
                 $this->recordSlot($serviceConnection, $slot);
-                $newest = max($newest, $completed);
+                $newest = max($newest, (int) $slot['completed']);
             } catch (Throwable $throwable) {
                 Log::warning('PollSabnzbdHistory: failed to record history slot', [
                     'service_connection_id' => $serviceConnection->id,
@@ -95,6 +93,45 @@ class PollSabnzbdHistory extends Command
             ];
             $serviceConnection->save();
         }
+    }
+
+    /**
+     * The jobs that finished after $cursor, oldest first. SABnzbd also lists
+     * jobs it is still verifying or unpacking, with the current time as their
+     * `completed`; those are left for the sweep after they really finish.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function finishedSlotsSince(SabnzbdClient $sabnzbdClient, int $cursor): array
+    {
+        $finished = [];
+        $start = 0;
+
+        do {
+            $page = $sabnzbdClient->getHistory($start, self::PAGE_SIZE, sinceUnix: $cursor)['slots'] ?? [];
+            $reachedCursor = false;
+
+            foreach ($page as $slot) {
+                if (! in_array($slot['status'] ?? null, ['Completed', 'Failed'], true)) {
+                    continue;
+                }
+
+                if ((int) ($slot['completed'] ?? 0) <= $cursor) {
+                    $reachedCursor = true;
+
+                    continue;
+                }
+
+                // A job finishing between two reads shifts the pages by one.
+                $finished[(string) ($slot['nzo_id'] ?? 'row-'.count($finished))] = $slot;
+            }
+
+            $start += self::PAGE_SIZE;
+        } while (! $reachedCursor && count($page) >= self::PAGE_SIZE && $start < self::MAX_SLOTS);
+
+        usort($finished, static fn (array $a, array $b): int => (int) $a['completed'] <=> (int) $b['completed']);
+
+        return $finished;
     }
 
     /**

@@ -103,13 +103,20 @@ final readonly class ConversationRetention
     /**
      * A stream that fails after the SDK stored the user message never links
      * the attachment, but the message still shows it. The SDK's JSON escapes
-     * slashes, so match the unique file name rather than the path.
+     * slashes, so match the unique file name rather than the path. A file sent
+     * through a provider's Files API is stored under its provider file id only.
      */
     private function isReferencedByAStoredMessage(ChatAttachment $chatAttachment): bool
     {
+        $needles = [basename($chatAttachment->path), ...array_values($chatAttachment->provider_file_ids ?? [])];
+
         return DB::table('agent_conversation_messages')
-            // `_` and `%` are LIKE wildcards; a name must match itself only.
-            ->where('attachments', 'like', sprintf('%%%s%%', addcslashes(basename($chatAttachment->path), '\\%_')))
+            ->where(function (QueryBuilder $query) use ($needles): void {
+                foreach ($needles as $needle) {
+                    // `_` and `%` are LIKE wildcards; a name must match itself only.
+                    $query->orWhere('attachments', 'like', sprintf('%%%s%%', addcslashes($needle, '\\%_')));
+                }
+            })
             ->exists();
     }
 

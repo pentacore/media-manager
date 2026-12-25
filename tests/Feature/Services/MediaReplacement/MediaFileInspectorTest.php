@@ -6,6 +6,7 @@ use App\Models\ServiceConnection;
 use App\Services\MediaReplacement\MediaFileInspector;
 use App\Services\MediaReplacement\SonarrMediaScopeResolver;
 use App\Settings\MediaReplacementSettings;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -351,4 +352,22 @@ test('returns ambiguity data when no episode matches the selector', function ():
 
     expect($snapshot['ambiguous'])->toBeTrue()
         ->and($snapshot['reason'])->toBe('no_match');
+});
+
+test('a movie history is asked for by movieIds and matched on the stored file id', function (): void {
+    radarrInspectorConnection();
+    Http::fake([
+        'radarr.local:7878/api/v3/movie/88' => Http::response(['id' => 88, 'title' => 'A Movie', 'movieFileId' => 601]),
+        'radarr.local:7878/api/v3/moviefile/601' => Http::response(['id' => 601, 'movieId' => 88]),
+        'radarr.local:7878/api/v3/history*' => Http::response(['records' => [
+            ['id' => 13, 'eventType' => 'grabbed', 'movieId' => 88, 'downloadId' => 'NEW'],
+            ['id' => 12, 'eventType' => 'downloadFolderImported', 'movieId' => 88, 'downloadId' => 'OLD', 'data' => ['fileId' => '601']],
+            ['id' => 11, 'eventType' => 'grabbed', 'movieId' => 88, 'downloadId' => 'OLD'],
+        ]]),
+    ]);
+
+    $snapshot = resolve(MediaFileInspector::class)->inspect('radarr', 88);
+
+    expect($snapshot['original_history_id'])->toBe(11);
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/history') && $request['movieIds'] === 88);
 });

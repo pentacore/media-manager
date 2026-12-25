@@ -111,6 +111,11 @@ function submit(): void {
 }
 
 function onKey(event: KeyboardEvent): void {
+    // Enter confirms an input method's suggestion (Japanese, Chinese, …).
+    if (event.isComposing) {
+        return;
+    }
+
     if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         submit();

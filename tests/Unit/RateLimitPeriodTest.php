@@ -30,3 +30,14 @@ test('enums expose backed values and labels', function (): void {
         ->and(RateLimitMetric::values())->toBe(['requests', 'tokens'])
         ->and(RateLimitMetric::Requests->label())->toBe('Requests');
 });
+
+test('windowStart is on the app clock, which usage rows are stored on', function (): void {
+    $timezone = date_default_timezone_get();
+    date_default_timezone_set('Europe/Stockholm');
+
+    try {
+        expect(RateLimitPeriod::Hour->windowStart()->getTimezone()->getName())->toBe('Europe/Stockholm');
+    } finally {
+        date_default_timezone_set($timezone);
+    }
+});

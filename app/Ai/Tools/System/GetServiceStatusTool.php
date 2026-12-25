@@ -39,9 +39,7 @@ class GetServiceStatusTool extends BaseTool
             'health_status' => ($serviceConnection->health_status ?? HealthStatus::Unknown)->value,
             'version' => $serviceConnection->version,
             'latest_version' => $serviceConnection->latest_version,
-            'update_available' => $serviceConnection->latest_version !== null
-                && $serviceConnection->version !== null
-                && $serviceConnection->latest_version !== $serviceConnection->version,
+            'update_available' => $serviceConnection->updateAvailable(),
             'last_seen_at' => $serviceConnection->last_seen_at?->toISOString(),
         ])->all();
 
