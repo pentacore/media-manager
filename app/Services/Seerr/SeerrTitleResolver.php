@@ -64,12 +64,19 @@ class SeerrTitleResolver
                 'title' => $this->extractTitle($detail, $mediaType, $tmdbId),
                 'poster_path' => $this->extractPosterPath($detail),
             ];
+            $media[$key] = $entry;
+
+            // A failed lookup is left out of the batch: show its placeholder
+            // now, but ask again on the next load instead of keeping it a day.
+            if ($detail === []) {
+                continue;
+            }
+
             Cache::put(
                 $this->cacheKey($serviceConnection, $mediaType, $tmdbId),
                 $entry,
                 self::TITLE_CACHE_TTL_SECONDS,
             );
-            $media[$key] = $entry;
         }
 
         return $media;
