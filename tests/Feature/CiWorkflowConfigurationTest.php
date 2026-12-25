@@ -54,6 +54,17 @@ test('ci installs with pnpm and runs the vite+ check and vue-tsc', function (): 
         ->not->toMatch('/(?<!p)npm (ci|run)\b/');
 });
 
+test('worktrees share one pnpm virtual store and only the release and production image opt out', function (): void {
+    $optOut = '/^\s*(ENV )?PNPM_CONFIG_VIRTUAL_STORE_TYPE(=|: )project$/m';
+
+    expect((string) file_get_contents(base_path('pnpm-workspace.yaml')))->toContain("\nvirtualStoreType: global\n")
+        ->and((string) file_get_contents(base_path('.github/workflows/release.yml')))->toMatch($optOut)
+        ->and((string) file_get_contents(base_path('docker/production/Dockerfile')))->toMatch($optOut)
+        // CI's store lies outside the project, so an undeclared import fails its build. Locally the
+        // same import resolves from the main checkout and can bundle a second copy of a package.
+        ->and((string) file_get_contents(base_path('.github/workflows/ci.yml')))->not->toContain('PNPM_CONFIG_VIRTUAL_STORE_TYPE');
+});
+
 test('ci fails on rector drift', function (): void {
     expect((string) file_get_contents(base_path('.github/workflows/ci.yml')))
         ->toContain('run: vendor/bin/rector process --dry-run --no-progress-bar');

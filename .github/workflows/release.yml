@@ -38,6 +38,9 @@ jobs:
     outputs:
       published: ${{ steps.sr.outputs.new_release_published }}
       version: ${{ steps.sr.outputs.new_release_version }}
+    # One install, nothing to share: keep pnpm's default layout here.
+    env:
+      PNPM_CONFIG_VIRTUAL_STORE_TYPE: project
 
     steps:
       # Checkout the current branch tip (not workflow_run.head_sha). If a PR

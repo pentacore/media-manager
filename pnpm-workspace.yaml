@@ -1,6 +1,22 @@
 packages:
     - '.'
 
+# All git worktrees share one virtual store (<store>/links), so a worktree's
+# node_modules is mostly symlinks into it and installs in about a second.
+# The store sits inside the main checkout, so a package that imports something
+# it does not declare resolves it from the main checkout's node_modules instead
+# of failing. Declare the missing dependency under packageExtensions. CI keeps
+# this setting because its store lies outside the project, where such an import
+# fails the build. The release workflow and the production image opt out with
+# PNPM_CONFIG_VIRTUAL_STORE_TYPE=project.
+virtualStoreType: global
+
+# vue-sonner imports vue without declaring it.
+packageExtensions:
+    vue-sonner:
+        peerDependencies:
+            vue: '^3.0.0'
+
 publicHoistPattern:
     - '@inertiajs/core'
 
