@@ -359,9 +359,7 @@ function remainingTicks(session: Session): number {
                                     )
                                 }}</span>
                                 <span
-                                    >−{{
-                                        formatTicks(remainingTicks(session))
-                                    }}
+                                    >−{{ formatTicks(remainingTicks(session)) }}
                                     remaining</span
                                 >
                                 <span>{{

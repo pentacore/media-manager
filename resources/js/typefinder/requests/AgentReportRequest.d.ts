@@ -18,7 +18,7 @@ export type AgentReportRequest = {
   };
   metrics: {
     cpu_percent: number;
-    load: number[];
+    load: number[] | Record<string, number>;
     memory: {
       total_bytes: number;
       available_bytes: number;
@@ -34,14 +34,27 @@ export type AgentReportRequest = {
       total_bytes: number;
       used_bytes: number;
       available_bytes: number;
-    }[];
-    failed_units?: string[] | null;
+    }[] | Record<string, {
+      mount: string;
+      device?: string | null;
+      fstype?: string | null;
+      unresponsive?: boolean;
+      total_bytes: number;
+      used_bytes: number;
+      available_bytes: number;
+    }>;
+    failed_units?: string[] | Record<string, string> | null;
     containers?: {
       name: string;
       state: string;
       health?: string | null;
       restart_count: number;
-    }[] | null;
+    }[] | Record<string, {
+      name: string;
+      state: string;
+      health?: string | null;
+      restart_count: number;
+    }> | null;
   };
   checks: {
     id: string;
@@ -49,5 +62,11 @@ export type AgentReportRequest = {
     status: 'ok' | 'warn' | 'crit' | 'unsupported' | 'error';
     message?: string | null;
     observed?: unknown[] | Record<string, unknown> | null;
-  }[];
+  }[] | Record<string, {
+    id: string;
+    type: string;
+    status: 'ok' | 'warn' | 'crit' | 'unsupported' | 'error';
+    message?: string | null;
+    observed?: unknown[] | Record<string, unknown> | null;
+  }>;
 };

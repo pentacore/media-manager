@@ -5,12 +5,16 @@
 // ───────────────────────────────────────────────────────────────────────
 
 export type BulkUpdateAiModelPriceRequest = {
-  ids: number[];
+  ids: number[] | Record<string, number>;
   automatic_updates_enabled?: boolean | null;
   free_usage_pool_id?: number | null;
   rate_limits?: {
     metric: 'requests' | 'tokens';
     period: 'minute' | 'hour' | 'day';
     limit_value: number;
-  }[] | null;
+  }[] | Record<string, {
+    metric: 'requests' | 'tokens';
+    period: 'minute' | 'hour' | 'day';
+    limit_value: number;
+  }> | null;
 };

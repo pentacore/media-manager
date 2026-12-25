@@ -12,9 +12,9 @@ export type SendChatRequest = {
   workflow_id?: string | null;
   workflow_action?: 'approved' | 'declined' | null;
   mode?: 'executive' | 'advisory' | null;
-  attachments?: File[] | null;
-  pinned_tool_groups?: ToolGroup[];
-  load_tool_groups?: ToolGroup[];
+  attachments?: File[] | Record<string, File> | null;
+  pinned_tool_groups?: ToolGroup[] | Record<string, ToolGroup>;
+  load_tool_groups?: ToolGroup[] | Record<string, ToolGroup>;
   answered_card?: string | null;
   override?: {
     provider?: string | null;

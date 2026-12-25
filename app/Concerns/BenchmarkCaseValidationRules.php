@@ -18,6 +18,7 @@ use App\Services\Benchmark\CaptureSource;
 use App\Services\Benchmark\CaseDraftFromUsage;
 use App\Settings\DecisionAgentSettings;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -84,13 +85,21 @@ trait BenchmarkCaseValidationRules
             'source_prompt_tokens' => ['nullable', 'integer', 'min:0'],
             'source_completion_tokens' => ['nullable', 'integer', 'min:0'],
             'source_truncated' => ['nullable', 'boolean'],
+            // The attachment maps are keyed by turn; each @var types the container for Typefinder,
+            // which ignores one written with `|null` (https://github.com/pentacore/Laravel-Typefinder/issues/296).
+            /** @var array<string, list<UploadedFile>> */
             'attachments' => ['nullable', 'array'],
+            /** @var list<UploadedFile> */
             'attachments.*' => ['array'],
             'attachments.*.*' => ['file', $this->chatAttachmentFileRule()],
+            /** @var array<string, list<int>> */
             'keep_attachment_ids' => ['nullable', 'array'],
+            /** @var list<int> */
             'keep_attachment_ids.*' => ['array'],
             'keep_attachment_ids.*.*' => ['integer'],
+            /** @var array<string, list<int>> */
             'draft_attachment_ids' => ['nullable', 'array'],
+            /** @var list<int> */
             'draft_attachment_ids.*' => ['array'],
             'draft_attachment_ids.*.*' => ['integer'],
         ];

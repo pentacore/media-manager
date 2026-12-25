@@ -3,6 +3,7 @@ import type {
     ChoiceOption,
     ChoicesCard,
     SubtitleAuditBatchCard,
+    ToolGroupValue,
     ToolRequestCard,
 } from './types';
 
@@ -52,7 +53,7 @@ function toolRequestCard(
         .filter(isRecord)
         .filter((group) => typeof group.group === 'string')
         .map((group) => ({
-            group: group.group as string,
+            group: group.group as ToolGroupValue,
             label:
                 typeof group.label === 'string'
                     ? group.label

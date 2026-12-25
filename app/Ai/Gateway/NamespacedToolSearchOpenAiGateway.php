@@ -19,8 +19,10 @@ use Override;
  * for a tool. Grouped in a `namespace`, as OpenAI's tool search guide does,
  * the continuation passes and the model still calls the tools by bare name.
  *
- * Mirrors laravel/ai PR #1259; drop this class and its registration in
- * AIServiceProvider once a laravel/ai release ships that change.
+ * Mirrors laravel/ai PR #1259, which was closed unmerged on 2026-12-08: the
+ * maintainers could not reproduce the 500. No release will ship it, so drop
+ * this class and its registration in AIServiceProvider only after a live chat
+ * turn that searches for a tool passes through the stock gateway (issue #552).
  *
  * @see https://github.com/laravel/ai/issues/1255
  * @see https://github.com/laravel/ai/pull/1259

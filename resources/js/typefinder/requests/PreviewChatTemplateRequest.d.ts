@@ -6,6 +6,6 @@
 
 export type PreviewChatTemplateRequest = {
   body?: string | null;
-  variables: (unknown[] | Record<string, unknown>)[];
+  variables: (unknown[] | Record<string, unknown>)[] | Record<string, unknown[] | Record<string, unknown>>;
   mode?: 'example' | 'names' | null;
 };

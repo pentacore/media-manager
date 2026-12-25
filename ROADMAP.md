@@ -38,7 +38,7 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
     - Live props reload at most once a second (the old reload waited 1.5 s); if
       webhook bursts make the Sonarr, Radarr or Whisparr list pages call their
       APIs too often, pass a longer throttle on those props ([#546](https://github.com/pentacore/media-manager/issues/546)).
-    - Report Inertia 3.11's `CurrentPage.set` race upstream: a client
+    - Report Inertia's `CurrentPage.set` race (still in 3.12) upstream: a client
       `router.replace` that starts between a server response's `beforeUpdate`
       and its commit drops that response. `useResponseSettled` works around it ([#547](https://github.com/pentacore/media-manager/issues/547)).
 - **AI routing minors**, from the review of each AI routing pull request.
@@ -54,9 +54,13 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   batch, but tool-loop agents (`DecisionAgent`, benchmark cases) need the step loop
   rebuilt, and OpenRouter has no batch API. Revisit if benchmarks or webhook
   decisions start costing real money, or once laravel/ai supports batch requests.
-- **Drop `NamespacedToolSearchOpenAiGateway`** ([#552](https://github.com/pentacore/media-manager/issues/552)) once a laravel/ai release ships
-  [laravel/ai#1259](https://github.com/laravel/ai/pull/1259) (deferred tools in a
-  namespace), along with its registration in `AIServiceProvider`.
+- **Recheck `NamespacedToolSearchOpenAiGateway`** ([#552](https://github.com/pentacore/media-manager/issues/552)).
+  Upstream closed [laravel/ai#1259](https://github.com/laravel/ai/pull/1259)
+  unmerged (2026-12-08): 164 live runs did not reproduce the 500. Run a live chat
+  turn that searches for a tool through the stock gateway on the configured OpenAI
+  model. If it passes, drop the class and its registration in `AIServiceProvider`;
+  if it fails, send the request body and `x-request-id` to
+  [laravel/ai#1255](https://github.com/laravel/ai/issues/1255).
 - **Drop `LegacyStuckImportCall`** ([#553](https://github.com/pentacore/media-manager/issues/553)) once no AI tool invocation recorded before
   2026-10-16 is left (they are kept up to 90 days, so mid-January 2027): it
   rewrites those old single `download_id` `InspectStuckImportTool` calls when a
@@ -72,8 +76,10 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
 
 ## Held dependency updates
 
-- **vue-tsc** ([#555](https://github.com/pentacore/media-manager/issues/555)): held at 3.3.11. 3.3.12 to 3.3.14 break `types:check`
-  (vuejs/language-tools#6240). Lift the hold when a release includes #6297.
+- **Playwright**: held at 1.65. 1.66 exits when its stdin closes, which is how
+  pest-plugin-browser 5.3.0 starts it, so every browser test fails. Lift the hold
+  here, in `package.json` and in `dependabot.yml` when a plugin release includes
+  [pest-plugin-browser#350](https://github.com/pestphp/pest-plugin-browser/pull/350).
 - **TypeScript 7** ([#556](https://github.com/pentacore/media-manager/issues/556)): lift when vue-tsc (or its successor) checks `.vue` files on
   TypeScript 7. vue-tsc runs `typescript/lib/tsc`, which 7 no longer ships
   (vuejs/language-tools#6167).
@@ -83,9 +89,11 @@ discussion comes before any plan. Unmarked items can be picked up as they are.
   `@voidzero-dev/vite-plus-core` version). Dependabot ignores
   `@vitest/coverage-v8` too: pin it to the Vitest version that release bundles,
   or Vite+ refuses to run the tests.
-- **pest-plugin-browser** ([#558](https://github.com/pentacore/media-manager/issues/558)): a long `script()` waits for the 30 s timeout
-  (pestphp/pest#1852). Bump and recheck when a fixed release lands.
-- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): move to it once it reaches general availability.
+- **PHP 8.6** ([#559](https://github.com/pentacore/media-manager/issues/559)): unblocked, since phpredis 6.4.0 (the
+  first release that compiles against 8.6) is stable. Move in a pull request of its
+  own and pin the production image to phpredis 6.4.0 or later. Sail drops
+  `php8.6-swoole` (not packaged as of 2026-12-07; Octane runs on FrankenPHP). The issue
+  lists every file the move touches.
 
 ## Maybe in the future
 

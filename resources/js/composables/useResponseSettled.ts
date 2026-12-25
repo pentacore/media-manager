@@ -7,7 +7,7 @@ import { onUnmounted } from 'vue';
  *
  * Inertia applies a response in steps: `beforeUpdate` fires, the page
  * component resolves, then the page is committed. A client-side visit started
- * in between supersedes it (`CurrentPage.set` in @inertiajs/core 3.11 bails
+ * in between supersedes it (`CurrentPage.set` in @inertiajs/core 3.12 bails
  * when a newer set has changed its `componentId`), so the response is dropped
  * and the client visit commits the props it read before. An async reload or a
  * deferred prop that lands then is lost for good.

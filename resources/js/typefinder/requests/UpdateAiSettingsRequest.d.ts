@@ -15,8 +15,8 @@ export type UpdateAiSettingsRequest = {
   litellm_pricing_enabled?: boolean | null;
   xai_pricing_enabled?: boolean | null;
   rate_limits_enforced?: boolean | null;
-  ignored_pricing_providers?: ('openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter')[] | null;
-  auto_create_pricing_providers?: ('openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter')[];
+  ignored_pricing_providers?: ('openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter')[] | Record<string, 'openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter'> | null;
+  auto_create_pricing_providers?: ('openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter')[] | Record<string, 'openai' | 'anthropic' | 'gemini' | 'xai' | 'deepseek' | 'mistral' | 'groq' | 'cohere' | 'openrouter'>;
   classification_provider?: 'openrouter' | 'typesafe';
   classification_model?: string | null;
   decision_gate_enabled?: boolean;

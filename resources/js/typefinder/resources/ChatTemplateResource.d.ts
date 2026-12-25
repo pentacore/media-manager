@@ -4,6 +4,8 @@
 // https://github.com/pentacore/laravel-typefinder
 // ───────────────────────────────────────────────────────────────────────
 
+import type { AiReasoningLevel, ToolGroup } from '../enums';
+
 export type ChatTemplateResource = {
   id: number;
   name: string;
@@ -12,6 +14,6 @@ export type ChatTemplateResource = {
   auto_send: boolean;
   pinned: boolean;
   preset: { provider: string | null; model: string | null; reasoning: AiReasoningLevel | null } | null;
-  tool_groups: string[];
+  tool_groups: ToolGroup[];
   last_used_at: string | null;
 };
