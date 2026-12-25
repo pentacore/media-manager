@@ -27,3 +27,13 @@ test('honors limit', function (): void {
 test('risk is Read', function (): void {
     expect((new WatchHistoryTool)->risk())->toBe(Risk::Read);
 });
+
+test('lists stopped and finished sessions with how they ended', function (): void {
+    EmbyActivity::factory()->create(['action' => 'finished', 'play_session_id' => 's-1', 'created_at' => now()->subHours(1)]);
+    EmbyActivity::factory()->create(['action' => 'stopped', 'play_session_id' => 's-2', 'created_at' => now()->subHours(2)]);
+    EmbyActivity::factory()->create(['action' => 'finished', 'play_session_id' => 'sessionless:2026-07-06', 'created_at' => now()->subHours(3)]);
+
+    $result = json_decode((new WatchHistoryTool)->handle(new Request(['since_days' => 30, 'limit' => 50])), true);
+
+    expect(array_column($result['entries'], 'action'))->toBe(['finished', 'stopped']);
+});
