@@ -20,9 +20,14 @@ class RevokeUserAccess
 {
     public function __construct(private readonly AuditLogger $auditLogger) {}
 
-    public function execute(User $user): void
+    /**
+     * @param  bool  $keepTwoFactor  true for a password reset: an address is also unverified right after
+     *                               it was changed, so clearing 2FA there would let a stolen session
+     *                               change the address, reset the password and skip the second factor
+     */
+    public function execute(User $user, bool $keepTwoFactor = false): void
     {
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $keepTwoFactor): void {
             // One at a time, so the model observers run.
             $user->embyUserLinks()->get()->each(static fn (EmbyUserLink $embyUserLink): ?bool => $embyUserLink->delete());
             $user->pushSubscriptions()->get()->each(static fn (PushSubscription $pushSubscription): ?bool => $pushSubscription->delete());
@@ -31,9 +36,13 @@ class RevokeUserAccess
                 'password' => null,
                 // An unused invite, or one opened but not finished, could still set a password.
                 'invite_accepted_at' => $user->invite_accepted_at ?? now(),
-                'two_factor_secret' => null,
-                'two_factor_recovery_codes' => null,
-                'two_factor_confirmed_at' => null,
+                'sso_provider' => null,
+                'sso_id' => null,
+                ...($keepTwoFactor ? [] : [
+                    'two_factor_secret' => null,
+                    'two_factor_recovery_codes' => null,
+                    'two_factor_confirmed_at' => null,
+                ]),
                 'ntfy_topic' => null,
                 'discord_webhook_url' => null,
                 'telegram_chat_id' => null,

@@ -32,7 +32,7 @@ class ResetUserPassword implements ResetsUserPasswords
             // The reset link proves who owns the address. Nobody had shown
             // that before, so whoever created the account loses access.
             if (! $user->hasVerifiedEmail()) {
-                $this->revokeUserAccess->execute($user);
+                $this->revokeUserAccess->execute($user, keepTwoFactor: true);
                 $user->markEmailAsVerified();
             }
 
