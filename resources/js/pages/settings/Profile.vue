@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Link2 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import UserLinkController from '@/actions/App/Http/Controllers/Emby/UserLinkController';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useConfirm } from '@/composables/useConfirm';
+import { setPassword } from '@/routes/auth';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
@@ -29,6 +30,7 @@ interface EmbyLink {
 
 type Props = {
     mustVerifyEmail: boolean;
+    hasPassword: boolean;
     status?: string;
     embyLinks: EmbyLink[];
 };
@@ -49,6 +51,13 @@ defineOptions({
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+
+// The server stores the address trimmed and in lowercase, and asks for the
+// current password only when that differs from the stored one.
+const email = ref(user.value.email);
+const emailChanged = computed(
+    () => email.value.trim().toLowerCase() !== user.value.email,
+);
 
 const { confirm } = useConfirm();
 
@@ -137,7 +146,7 @@ async function unlinkEmby(link: EmbyLink): Promise<void> {
                             type="email"
                             class="h-8 max-w-[360px] text-sm"
                             name="email"
-                            :default-value="user.email"
+                            v-model="email"
                             required
                             autocomplete="username"
                             placeholder="Email address"
@@ -167,11 +176,53 @@ async function unlinkEmby(link: EmbyLink): Promise<void> {
                     </div>
                 </SettingsRow>
 
+                <template v-if="emailChanged">
+                    <Separator class="col-span-full xl:hidden" />
+
+                    <SettingsRow data-email-password>
+                        <template #label>
+                            <Field
+                                for="current-password"
+                                label="Current password"
+                                hint="Needed to change your email address."
+                            >
+                                <span />
+                            </Field>
+                        </template>
+                        <div>
+                            <PasswordInput
+                                v-if="hasPassword"
+                                id="current-password"
+                                aria-describedby="current-password-hint"
+                                name="current_password"
+                                class="max-w-[360px]"
+                                input-class="h-8 text-sm"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Current password"
+                            />
+                            <p v-else class="text-[12px] text-muted-foreground">
+                                Your account has no password yet.
+                                <Link
+                                    :href="setPassword()"
+                                    class="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-current"
+                                >
+                                    Set one first.
+                                </Link>
+                            </p>
+                            <InputError
+                                :message="errors.current_password"
+                                class="mt-1"
+                            />
+                        </div>
+                    </SettingsRow>
+                </template>
+
                 <div class="col-span-full flex justify-end pt-2">
                     <Button
                         size="sm"
                         type="submit"
-                        :disabled="processing"
+                        :disabled="processing || (emailChanged && !hasPassword)"
                         class="h-8 text-xs"
                         data-test="update-profile-button"
                     >

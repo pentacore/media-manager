@@ -7,4 +7,5 @@
 export type ProfileUpdateRequest = {
   name: string;
   email: string;
+  current_password?: string;
 };
