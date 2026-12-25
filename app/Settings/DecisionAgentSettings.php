@@ -418,6 +418,6 @@ class DecisionAgentSettings
 
     private function clampThreshold(int|float|string $threshold): float
     {
-        return max(0.0, min(1.0, (float) $threshold));
+        return clamp((float) $threshold, 0.0, 1.0);
     }
 }

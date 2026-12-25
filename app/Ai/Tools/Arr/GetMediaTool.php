@@ -108,7 +108,7 @@ class GetMediaTool extends BaseTool
             return $this->aggregate($service, $connectionId, $builder);
         }
 
-        $limit = max(1, min(self::MAX_LIMIT, (int) ($args['limit'] ?? self::DEFAULT_LIMIT)));
+        $limit = clamp((int) ($args['limit'] ?? self::DEFAULT_LIMIT), 1, self::MAX_LIMIT);
         $total = (clone $builder)->count();
         /** @var Collection<int, IndexedSeries|IndexedMovie> $rows */
         $rows = $builder->orderBy('title')->limit($limit)->get();

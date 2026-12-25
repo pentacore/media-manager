@@ -66,7 +66,7 @@ final readonly class ReleaseCandidateRanker
         SeasonPackPolicy $seasonPackPolicy,
         int $limit = 5,
     ): array {
-        $limit = max(1, min(10, $limit));
+        $limit = clamp($limit, 1, 10);
         $requiredLanguages = $this->normalizedLanguages($requiredLanguages);
         $excluded = [
             'mapping' => 0,

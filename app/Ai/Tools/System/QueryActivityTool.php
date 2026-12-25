@@ -36,8 +36,8 @@ class QueryActivityTool extends BaseTool
     {
         $args = $request->toArray();
         $scope = (string) ($args['scope'] ?? 'emby');
-        $sinceDays = max(1, min(365, (int) ($args['since_days'] ?? 30)));
-        $limit = max(1, min(50, (int) ($args['limit'] ?? 25)));
+        $sinceDays = clamp((int) ($args['since_days'] ?? 30), 1, 365);
+        $limit = clamp((int) ($args['limit'] ?? 25), 1, 50);
         $mediaType = $args['media_type'] ?? null;
 
         $since = now()->subDays($sinceDays);

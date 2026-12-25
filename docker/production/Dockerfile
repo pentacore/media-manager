@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---------- builder ----------
-FROM php:8.5.13-cli-alpine AS builder
+FROM php:8.6.1-cli-alpine AS builder
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     COMPOSER_NO_INTERACTION=1 \
@@ -50,7 +50,7 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-scripts \
 # FrankenPHP = PHP + Caddy in a single binary; Laravel Octane keeps the framework booted across
 # requests in worker mode (~2-4× throughput vs cold-boot per request). Octane generates its own
 # Caddyfile at runtime under storage/octane/frankenphp/.
-FROM dunglas/frankenphp:1-php8.5.13-alpine AS runtime
+FROM dunglas/frankenphp:1-php8.6.1-alpine AS runtime
 
 # Baked in by CI from the release tag; "dev" for local builds.
 ARG APP_VERSION=dev
@@ -82,7 +82,7 @@ RUN apk add --no-cache --upgrade \
         opcache \
         pcntl \
         pdo_pgsql \
-        redis \
+        'redis:^6.4' \
         sodium \
         zip \
     && addgroup -g 1000 -S app \

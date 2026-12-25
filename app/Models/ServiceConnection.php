@@ -315,7 +315,7 @@ class ServiceConnection extends Model
         $slots = is_array($subtitleAudit) ? ($subtitleAudit['search_slots'] ?? null) : null;
 
         return is_int($slots)
-            ? max(self::MIN_SUBTITLE_AUDIT_SEARCH_SLOTS, min(self::MAX_SUBTITLE_AUDIT_SEARCH_SLOTS, $slots))
+            ? clamp($slots, self::MIN_SUBTITLE_AUDIT_SEARCH_SLOTS, self::MAX_SUBTITLE_AUDIT_SEARCH_SLOTS)
             : self::DEFAULT_SUBTITLE_AUDIT_SEARCH_SLOTS;
     }
 
