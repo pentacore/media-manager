@@ -28,12 +28,19 @@ class AuthentikController extends Controller
             return to_route('login')->with('status', __('Authentication failed. Please try again.'));
         }
 
+        $ssoId = (string) $socialiteUser->getId();
+        $email = trim((string) $socialiteUser->getEmail());
+
+        if ($ssoId === '' || $email === '') {
+            return to_route('login')->with('status', __('Your Authentik account has no email address. Add one in Authentik and try again.'));
+        }
+
         try {
             $user = $findOrCreateSsoUser->execute(
                 provider: 'authentik',
-                ssoId: (string) $socialiteUser->getId(),
-                email: $socialiteUser->getEmail(),
-                name: $socialiteUser->getName(),
+                ssoId: $ssoId,
+                email: $email,
+                name: $socialiteUser->getName() ?: $socialiteUser->getNickname() ?: $email,
                 avatarUrl: $socialiteUser->getAvatar(),
                 emailVerified: (bool) ($socialiteUser->user['email_verified'] ?? false),
             );

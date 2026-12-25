@@ -145,3 +145,30 @@ test('authentik callback handles provider error gracefully', function (): void {
         ->assertRedirect(route('login'))
         ->assertSessionHas('status');
 });
+
+test('authentik callback without an email sends the user back with a reason', function (): void {
+    mockSocialiteUser(email: '');
+
+    $this->get(route('auth.authentik.callback'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', 'Your Authentik account has no email address. Add one in Authentik and try again.');
+
+    $this->assertGuest();
+});
+
+test('authentik callback names a user without a name after their email', function (): void {
+    mockSocialiteUser(email: 'nameless@example.com', name: '');
+
+    $this->get(route('auth.authentik.callback'))->assertRedirect(route('dashboard'));
+
+    expect(User::query()->sole()->name)->toBe('nameless@example.com');
+});
+
+test('authentik callback finds an account whatever the case of its email', function (): void {
+    $existing = User::factory()->create(['email' => 'existing@example.com']);
+    mockSocialiteUser(email: 'Existing@Example.com');
+
+    $this->get(route('auth.authentik.callback'))->assertRedirect(route('dashboard'));
+
+    expect(User::query()->sole()->id)->toBe($existing->id);
+});
