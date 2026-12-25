@@ -39,7 +39,7 @@ class QueueController extends Controller
 
     public function index(Request $request): Response
     {
-        $historyPage = min(10_000, max(1, $request->integer('history_page', 1)));
+        $historyPage = clamp($request->integer('history_page', 1), 1, 10_000);
         $connection = ServiceConnection::findActive(ServiceType::SABnzbd);
 
         if (! $connection instanceof ServiceConnection) {

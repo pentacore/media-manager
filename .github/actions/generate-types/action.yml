@@ -13,7 +13,7 @@ inputs:
   php-version:
     description: PHP version
     required: false
-    default: '8.5'
+    default: '8.6'
 
 runs:
   using: composite

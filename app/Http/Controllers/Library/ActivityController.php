@@ -46,7 +46,7 @@ class ActivityController extends Controller
     public function queue(Request $request, GrabbedHistoryCache $grabbedHistoryCache, ArrConnections $arrConnections): Response
     {
         $historyService = $request->query('history_service') === 'radarr' ? 'radarr' : 'sonarr';
-        $historyPage = min(10_000, max(1, $request->integer('history_page', 1)));
+        $historyPage = clamp($request->integer('history_page', 1), 1, 10_000);
 
         return Inertia::render('Library/Activity', [
             'queue' => Inertia::defer(fn (): array => $this->loadCombinedQueue($arrConnections)),

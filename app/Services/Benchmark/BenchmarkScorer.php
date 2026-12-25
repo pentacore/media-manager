@@ -275,7 +275,7 @@ final readonly class BenchmarkScorer
 
             throw_unless(is_numeric($rawScore), RuntimeException::class, 'The judge returned no score.');
 
-            $score10 = max(1, min(10, (int) round((float) $rawScore)));
+            $score10 = clamp((int) round((float) $rawScore), 1, 10);
         } catch (Throwable $throwable) {
             report_unless($throwable instanceof AiBudgetExceededException || $throwable instanceof CaseAttachmentMissing, $throwable);
 

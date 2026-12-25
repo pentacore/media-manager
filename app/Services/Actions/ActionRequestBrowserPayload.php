@@ -221,7 +221,7 @@ final readonly class ActionRequestBrowserPayload
         $confidence = $actionRequest->payload['confidence'] ?? null;
 
         return is_int($confidence) || is_float($confidence)
-            ? max(0, min(100, $confidence))
+            ? clamp($confidence, 0, 100)
             : null;
     }
 
