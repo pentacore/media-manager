@@ -43,7 +43,7 @@ export type UseChatTurnsOptions = {
 };
 
 export type UseChatTurnsReturn = {
-    /** The thread; the panel replaces it when it loads a conversation. */
+    /** The thread; the panel fills it after `resetThread()` when it loads a conversation. */
     messages: Ref<ChatMessage[]>;
     /** A turn is in flight; a second send is ignored until it settles. */
     sending: Ref<boolean>;
@@ -57,6 +57,11 @@ export type UseChatTurnsReturn = {
     latestAssistant: ComputedRef<ChatMessage | null>;
     /** Ids of the action cards whose inline review is in flight. */
     reviewingActionIds: Ref<number[]>;
+    /**
+     * Empties the thread for another conversation. A turn still in flight
+     * finishes on its own, without touching the thread shown now.
+     */
+    resetThread: () => void;
     /** Next `uid` (the thread's v-for key) for a message the panel loads. */
     messageUid: () => number;
     /** Re-marks a loaded choices card's pick from the reply that answered it. */
@@ -146,9 +151,19 @@ export function useChatTurns({
     let streamAbortController: AbortController | null = null;
 
     /** A streamed reply (not a blocking workflow continuation) is in flight. */
-    const canStop = computed(
-        () => sending.value && streamingIndex.value !== null,
-    );
+    const streaming = ref(false);
+    const canStop = computed(() => sending.value && streaming.value);
+
+    /** Bumped per thread, so a turn can tell the panel moved on from its own. */
+    let thread = 0;
+
+    function resetThread(): void {
+        thread++;
+        messages.value = [];
+        streamingIndex.value = null;
+        error.value = null;
+        setPendingStep(null);
+    }
 
     onUnmounted(() => {
         streamAbortController?.abort();
@@ -163,6 +178,7 @@ export function useChatTurns({
         bodyMessage: string,
         extraBody: Record<string, unknown>,
     ): Promise<void> {
+        const turnThread = thread;
         const response = await fetch(AIChatController.send.url(), {
             method: 'POST',
             credentials: 'same-origin',
@@ -212,6 +228,12 @@ export function useChatTurns({
             cards?: ChatCard[];
             tool_groups?: TurnToolGroups;
         };
+
+        if (turnThread !== thread) {
+            void refreshRecent(true);
+
+            return;
+        }
 
         if (
             data.conversation_id &&
@@ -264,7 +286,9 @@ export function useChatTurns({
                 workflowResolved: null,
             }) - 1;
         const assistantMessage = messages.value[index];
+        const turnThread = thread;
         streamingIndex.value = index;
+        streaming.value = true;
 
         const knownConversationId = activeConversationId.value;
         // The picker is locked for the turn, so this is who answers it.
@@ -295,6 +319,11 @@ export function useChatTurns({
                     existing === -1
                         ? [...calls, call]
                         : calls.map((c, i) => (i === existing ? call : c));
+
+                if (turnThread !== thread) {
+                    return;
+                }
+
                 setPendingStep({
                     conversationId: activeConversationId.value ?? '',
                     toolName: call.name,
@@ -313,13 +342,18 @@ export function useChatTurns({
                 // A failed turn the server stored still belongs to a conversation
                 // the user can continue — adopt it so a retry doesn't start over.
                 if (e instanceof ChatStreamError && e.conversationId) {
-                    adoptConversation(e.conversationId, knownConversationId);
+                    adoptConversation(
+                        e.conversationId,
+                        knownConversationId,
+                        turnThread,
+                    );
                 }
 
                 throw e;
             })
             .finally(() => {
                 streamAbortController = null;
+                streaming.value = false;
             });
 
         if (result.stopped) {
@@ -328,7 +362,7 @@ export function useChatTurns({
             // A stopped brand-new chat has a row only if a step completed, so
             // adopting the minted id could 404 the next turn; refresh the picker
             // instead and let the user open it from there.
-            if (knownConversationId) {
+            if (knownConversationId && turnThread === thread) {
                 rememberConversation(knownConversationId);
             } else {
                 void refreshRecent(true);
@@ -347,10 +381,10 @@ export function useChatTurns({
         const conversationId = result.conversationId;
 
         if (conversationId) {
-            adoptConversation(conversationId, knownConversationId);
+            adoptConversation(conversationId, knownConversationId, turnThread);
         }
 
-        if (conversationId) {
+        if (conversationId && turnThread === thread) {
             const pending = await jsonRequest<{
                 workflow: WorkflowProposal | null;
             }>(
@@ -363,10 +397,21 @@ export function useChatTurns({
         }
     }
 
+    /**
+     * Make the turn's conversation the active one. When the user has opened
+     * another thread meanwhile, only the picker learns about it.
+     */
     function adoptConversation(
         conversationId: string,
         knownConversationId: string | null,
+        turnThread: number,
     ): void {
+        if (turnThread !== thread) {
+            void refreshRecent(true);
+
+            return;
+        }
+
         if (conversationId !== knownConversationId) {
             setActiveConversation(conversationId);
         }
@@ -416,6 +461,7 @@ export function useChatTurns({
      * empty assistant bubble it left behind.
      */
     async function runTurn(send: () => Promise<void>): Promise<void> {
+        const turnThread = thread;
         sending.value = true;
         error.value = null;
         setPendingStep(null);
@@ -425,6 +471,10 @@ export function useChatTurns({
         try {
             await send();
         } catch (e) {
+            if (turnThread !== thread) {
+                return;
+            }
+
             error.value = e instanceof Error ? e.message : 'Unknown error';
 
             const last = messages.value[messages.value.length - 1];
@@ -434,9 +484,12 @@ export function useChatTurns({
             }
         } finally {
             sending.value = false;
-            streamingIndex.value = null;
-            setPendingStep(null);
-            await scrollToBottom();
+
+            if (turnThread === thread) {
+                streamingIndex.value = null;
+                setPendingStep(null);
+                await scrollToBottom();
+            }
         }
     }
 
@@ -741,6 +794,7 @@ export function useChatTurns({
         canStop,
         latestAssistant,
         reviewingActionIds,
+        resetThread,
         messageUid,
         inferChoices,
         sendUserMessage,
