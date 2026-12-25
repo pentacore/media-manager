@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b3ef939e7a23907bbb74cd0229bd2a57",
+    "content-hash": "8d26a46e6773d34d566e4bd2780f2b2a",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4136,16 +4136,16 @@
         },
         {
             "name": "pentacore/laravel-typefinder",
-            "version": "8.9.0",
+            "version": "8.9.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/pentacore/Laravel-Typefinder.git",
-                "reference": "e5f91b7e259cb8cd281e390a396bb54885d2e1df"
+                "reference": "4d8fe0215565d59a16405b7853379c8e59c79008"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/e5f91b7e259cb8cd281e390a396bb54885d2e1df",
-                "reference": "e5f91b7e259cb8cd281e390a396bb54885d2e1df",
+                "url": "https://api.github.com/repos/pentacore/Laravel-Typefinder/zipball/4d8fe0215565d59a16405b7853379c8e59c79008",
+                "reference": "4d8fe0215565d59a16405b7853379c8e59c79008",
                 "shasum": ""
             },
             "require": {
@@ -4207,8 +4207,8 @@
                 "issues": "https://github.com/pentacore/laravel-typefinder/issues",
                 "source": "https://github.com/pentacore/laravel-typefinder"
             },
-            "time": "2026-12-25T11:56:11+00:00",
-            "published-time": "2026-12-25T11:56:16+00:00"
+            "time": "2026-12-25T13:05:05+00:00",
+            "published-time": "2026-12-25T13:05:09+00:00"
         },
         {
             "name": "php-http/client-common",
@@ -17417,7 +17417,7 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.5"
+        "php": "^8.6"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

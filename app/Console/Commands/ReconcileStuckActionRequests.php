@@ -67,7 +67,7 @@ class ReconcileStuckActionRequests extends Command
         // Capped below the 24 h age bound: an operator-supplied value at or
         // above it would make every selected row fail as never_started and
         // the redispatch path unreachable.
-        $approvedMinutes = max(5, min(1439, (int) $this->option('approved-minutes')));
+        $approvedMinutes = clamp((int) $this->option('approved-minutes'), 5, 1439);
         $staleApprovedReconciliation = $staleApprovedRequestRedispatcher->redispatch(CarbonImmutable::now()->subMinutes($approvedMinutes));
 
         $this->info(sprintf('Re-dispatched %d approved action request(s) that never started.', $staleApprovedReconciliation->redispatched));

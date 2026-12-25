@@ -85,19 +85,18 @@ trait BenchmarkCaseValidationRules
             'source_prompt_tokens' => ['nullable', 'integer', 'min:0'],
             'source_completion_tokens' => ['nullable', 'integer', 'min:0'],
             'source_truncated' => ['nullable', 'boolean'],
-            // The attachment maps are keyed by turn; each @var types the container for Typefinder,
-            // which ignores one written with `|null` (https://github.com/pentacore/Laravel-Typefinder/issues/296).
-            /** @var array<string, list<UploadedFile>> */
+            // The attachment maps are keyed by turn; each @var types the container for Typefinder.
+            /** @var array<string, list<UploadedFile>>|null */
             'attachments' => ['nullable', 'array'],
             /** @var list<UploadedFile> */
             'attachments.*' => ['array'],
             'attachments.*.*' => ['file', $this->chatAttachmentFileRule()],
-            /** @var array<string, list<int>> */
+            /** @var array<string, list<int>>|null */
             'keep_attachment_ids' => ['nullable', 'array'],
             /** @var list<int> */
             'keep_attachment_ids.*' => ['array'],
             'keep_attachment_ids.*.*' => ['integer'],
-            /** @var array<string, list<int>> */
+            /** @var array<string, list<int>>|null */
             'draft_attachment_ids' => ['nullable', 'array'],
             /** @var list<int> */
             'draft_attachment_ids.*' => ['array'],

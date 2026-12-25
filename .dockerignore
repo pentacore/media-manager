@@ -62,7 +62,7 @@ ward-report.*
 # Dev compose / Sail (the production image is self-contained)
 compose.yaml
 docker-compose.yml
-docker/8.5
+docker/8.6
 docker/pgsql
 
 # OS junk

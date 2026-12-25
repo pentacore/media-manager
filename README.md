@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/pentacore/media-manager?sort=semver)](https://github.com/pentacore/media-manager/releases/latest)
 [![Backend coverage](https://img.shields.io/codecov/c/github/pentacore/media-manager/main?flag=backend&label=coverage%3A%20backend&logo=codecov)](https://app.codecov.io/gh/pentacore/media-manager?flags%5B0%5D=backend)
 [![Frontend lib coverage](https://img.shields.io/codecov/c/github/pentacore/media-manager/main?flag=frontend-lib&label=coverage%3A%20frontend%20lib%20%28composables%20%2B%20lib%29&logo=codecov)](https://app.codecov.io/gh/pentacore/media-manager?flags%5B0%5D=frontend-lib)
-[![PHP 8.5](https://img.shields.io/badge/php-8.5-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![PHP 8.6](https://img.shields.io/badge/php-8.6-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![Laravel 13](https://img.shields.io/badge/laravel-13-FF2D20?logo=laravel&logoColor=white)](https://laravel.com/)
 [![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![Inertia 3](https://img.shields.io/badge/inertia-3-9553E9?logo=inertia&logoColor=white)](https://inertiajs.com/)
@@ -48,7 +48,7 @@ MediaManager ingests webhooks from every service, normalises them into an activi
 
 ## Requirements
 
-- Docker + Docker Compose (Sail handles PHP 8.5, Postgres 18, Valkey, Mailpit, Typesense, Reverb)
+- Docker + Docker Compose (Sail handles PHP 8.6, Postgres 18, Valkey, Mailpit, Typesense, Reverb)
 - Any combination of the external services you want to manage: Sonarr, Radarr, Whisparr, Emby, Seerr, Prowlarr, SABnzbd, Bazarr (none are required to boot)
 - Optional: an Authentik instance for SSO
 - Optional: an API key for at least one AI provider (OpenAI is the default; Anthropic, Gemini, Groq, Mistral, and others are supported via `laravel/ai`)

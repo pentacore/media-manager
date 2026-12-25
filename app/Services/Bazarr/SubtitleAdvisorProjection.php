@@ -288,7 +288,7 @@ final readonly class SubtitleAdvisorProjection
             'seeders' => $this->number($candidate['seeders'] ?? null),
             'custom_format_score' => $this->number($candidate['custom_format_score'] ?? null),
             'confidence' => is_int($candidate['confidence'] ?? null)
-                ? max(0, min(100, $candidate['confidence']))
+                ? clamp($candidate['confidence'], 0, 100)
                 : 0,
             'requires_approval' => ($candidate['requires_approval'] ?? false) === true,
             'rejection_reasons' => array_values(array_map(
