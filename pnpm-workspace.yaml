@@ -12,3 +12,10 @@ overrides:
 
 minimumReleaseAgeExclude:
     - '@pentacore/vite-plugin-laravel-typefinder@8.9.0'
+
+virtualStoreType: global
+
+packageExtensions:
+    vue-sonner:
+        peerDependencies:
+            vue: '^3.0.0'
