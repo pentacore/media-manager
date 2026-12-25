@@ -9,6 +9,7 @@ use App\Ai\Tools\BaseTool;
 use App\Enums\BazarrServiceRole;
 use App\Enums\ServiceType;
 use App\Models\ServiceConnection;
+use App\Rules\LanguageCode;
 use App\Services\Bazarr\BazarrCapabilityRegistry;
 use App\Services\Bazarr\BazarrClient;
 use App\Services\Bazarr\SubtitleInspector;
@@ -50,7 +51,7 @@ final class RequestSubtitleOperationTool extends BaseTool
     {
         $validated = $request->validate([
             'operation' => ['required', 'string', Rule::in(self::OPERATIONS)],
-            'language' => ['exclude_unless:operation,download_best', 'required', 'string', 'regex:/^[a-z]{2,3}(?:-[a-z0-9]+)?$/Di'],
+            'language' => ['exclude_unless:operation,download_best', 'required', 'string', new LanguageCode(ignoreCase: true)],
             'media_action' => ['exclude_unless:operation,scan_media', 'required', 'string', Rule::in(self::MEDIA_ACTIONS)],
         ]);
         $arguments = [...$request->toArray(), ...$validated];
@@ -159,7 +160,7 @@ final class RequestSubtitleOperationTool extends BaseTool
             'media_type' => $schema->string()->enum(['episode', 'movie'])->description('The exact media type.')->required(),
             'media_id' => $schema->integer()->description('The exact Sonarr episode ID or Radarr movie ID.')->required(),
             'operation' => $schema->string()->enum(self::OPERATIONS)->description('The operation to queue.')->required(),
-            'language' => $schema->string()->description('Language for download_best, otherwise null.')->required()->nullable(),
+            'language' => $schema->string()->description('Language code for download_best (such as sv or swe), otherwise null.')->required()->nullable(),
             'forced' => $schema->boolean()->description('Forced flag for download_best, otherwise null.')->required()->nullable(),
             'hearing_impaired' => $schema->boolean()->description('Hearing-impaired flag for download_best, otherwise null.')->required()->nullable(),
             'candidate_fingerprint' => $schema->string()->description('Opaque candidate fingerprint for download_exact, otherwise null.')->required()->nullable(),

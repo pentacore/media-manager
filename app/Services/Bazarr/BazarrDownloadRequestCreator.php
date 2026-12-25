@@ -8,6 +8,7 @@ use App\Enums\ActionRequestStatus;
 use App\Enums\SubtitleCaseStatus;
 use App\Models\ActionRequest;
 use App\Models\SubtitleCase;
+use App\Rules\LanguageCode;
 use App\Services\Actions\ActionOrchestrator;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -38,7 +39,7 @@ final readonly class BazarrDownloadRequestCreator
         $language = $requirement['code'] ?? null;
         $forced = $requirement['forced'] ?? false;
         $hearingImpaired = $requirement['hearing_impaired'] ?? false;
-        throw_unless(is_string($language) && preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/D', $language) === 1, InvalidArgumentException::class, 'Subtitle requirement language is invalid.');
+        throw_unless(is_string($language) && $language === strtolower($language) && LanguageCode::forBazarr($language) !== null, InvalidArgumentException::class, 'Subtitle requirement language is invalid.');
         throw_unless(is_bool($forced) && is_bool($hearingImpaired), InvalidArgumentException::class, 'Subtitle requirement qualifiers are invalid.');
 
         return DB::transaction(function () use ($subtitleCase, $language, $forced, $hearingImpaired): ?ActionRequest {
