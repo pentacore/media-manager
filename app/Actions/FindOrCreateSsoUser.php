@@ -76,6 +76,8 @@ class FindOrCreateSsoUser
         // verified; otherwise the normal verification flow applies.
         if ($emailVerified) {
             $user->markEmailAsVerified();
+        } else {
+            resolve(SendVerificationEmail::class)->execute($user);
         }
 
         return $user;

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
@@ -101,6 +103,7 @@ test('authentik callback refuses to link an existing account when the IdP email 
 });
 
 test('authentik callback creates a new user without verified email when the claim is absent', function (): void {
+    Notification::fake();
     mockSocialiteUser(id: 'auth-nv', email: 'newbie@example.com', name: 'Newbie', emailVerified: false);
 
     $this->get(route('auth.authentik.callback'))
@@ -109,6 +112,7 @@ test('authentik callback creates a new user without verified email when the clai
     $user = User::where('email', 'newbie@example.com')->first();
     expect($user)->not->toBeNull()
         ->and($user->email_verified_at)->toBeNull();
+    Notification::assertSentTo($user, VerifyEmail::class);
 });
 
 test('authentik callback logs in returning SSO user', function (): void {
