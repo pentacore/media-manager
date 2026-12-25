@@ -38,7 +38,13 @@ class PingServiceHealth implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 15;
+    /**
+     * Longer than the slowest client's whole retry loop (Bazarr: three 15 s
+     * attempts plus backoff). A service that accepts the connection but never
+     * answers must fail inside handle(), which records it as unhealthy; a job
+     * the worker kills first leaves the old "healthy" status in place.
+     */
+    public int $timeout = 60;
 
     public function __construct(public ServiceConnection $serviceConnection) {}
 
