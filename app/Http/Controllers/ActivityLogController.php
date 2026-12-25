@@ -103,7 +103,8 @@ class ActivityLogController extends Controller
         return new StreamedResponse(function () use ($builder): void {
             $handle = fopen('php://output', 'wb') ?: throw new RuntimeException('Unable to open the output stream.');
 
-            $builder->lazyById(500)->each(function (ActivityLog $activityLog) use ($handle): void {
+            // Newest first, like index(). reorder(): keyset paging needs the id to be the only sort.
+            $builder->reorder()->lazyByIdDesc(500)->each(function (ActivityLog $activityLog) use ($handle): void {
                 fwrite($handle, json_encode([
                     'id' => $activityLog->id,
                     'created_at' => $activityLog->created_at?->toIso8601String(),
