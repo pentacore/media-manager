@@ -37,7 +37,7 @@ class FindOrCreateSsoUser
         // the email verified: an IdP that allows self-registration with an
         // arbitrary address must not hand over a pre-existing local account
         // (same takeover EmbyAuthController refuses on its login path).
-        $user = User::where('email', $email)->first();
+        $user = User::where('email', User::normalizeEmail($email))->first();
 
         if ($user) {
             throw_unless($emailVerified, SsoEmailCollisionException::class, sprintf(
