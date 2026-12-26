@@ -24,7 +24,13 @@ publicHoistPattern:
 # `vite` gets it, so `vp dev` / `vp build` drive one Vite. Keep the version in
 # step with the `vite` alias in package.json and with vite-plus.
 overrides:
-    vite: 'npm:@voidzero-dev/vite-plus-core@8.4.4001'
+    vite: 'npm:@voidzero-dev/vite-plus-core@8.4.5000'
+    # js-beautify 2.0.3 (via @vue/test-utils, tests only) still asks for glob 13
+    # and an editorconfig that asks for minimatch 10, both with open advisories
+    # (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Drop these
+    # once js-beautify depends on patched versions itself.
+    js-beautify>glob: '^14.0.6'
+    editorconfig>minimatch: '^11.0.8'
 
 minimumReleaseAgeExclude:
     - '@pentacore/vite-plugin-laravel-typefinder@8.9.11'
