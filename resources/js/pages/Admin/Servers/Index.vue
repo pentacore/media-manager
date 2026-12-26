@@ -70,8 +70,7 @@ function goToPage(url: string | null): void {
                         Latest agent release:
                         <span class="font-mono-tabular text-foreground">{{
                             latestAgentVersion
-                        }}</span
-                        >.
+                        }}</span>.
                     </span>
                 </p>
             </template>
