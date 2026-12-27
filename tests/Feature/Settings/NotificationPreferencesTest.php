@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Models\NotificationPreference;
 use App\Models\User;
+use App\Notifications\ActionRequestNeedsAttention;
 use App\Notifications\AiBudgetSoftLimitReached;
 use App\Notifications\MediaReplacementStatusChanged;
 use App\Notifications\ServiceUpdateAvailable;
 use App\Notifications\ServiceWarning;
+use App\Notifications\StaleActionRequestsReminder;
 use App\Services\Notifications\PreferenceResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -413,4 +415,15 @@ test('a failed test send never leaks the telegram bot token to the user', functi
         ->assertSessionHasErrors('test_channel');
 
     expect(session('errors')->first('test_channel'))->toBe('Telegram delivery failed: Could not reach the provider.');
+});
+
+test('the action request rows are listed for admins only', function (): void {
+    $listedClasses = fn (User $user): array => array_column(
+        $this->actingAs($user)->get(route('settings.notifications.edit'))->assertOk()->inertiaProps('catalog'),
+        'class',
+    );
+    $actionRows = [ActionRequestNeedsAttention::class, StaleActionRequestsReminder::class];
+
+    expect($listedClasses(User::factory()->admin()->create()))->toContain(...$actionRows)
+        ->and(array_intersect($listedClasses(User::factory()->member()->create()), $actionRows))->toBe([]);
 });

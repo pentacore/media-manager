@@ -10,13 +10,16 @@ use App\Jobs\RunDecisionAgent;
 use App\Models\ActionRequest;
 use App\Models\AgentDecision;
 use App\Models\ServiceConnection;
+use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Notifications\DecisionAgentActed;
 use App\Services\AiBudget\AiBudgetExceededException;
 use App\Services\AiBudget\AiBudgetGuard;
 use App\Settings\DecisionAgentSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\UniqueFor;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 beforeEach(function (): void {
@@ -458,4 +461,18 @@ test('the same series id on two connections is two subjects', function (): void 
     }
 
     expect(AgentDecision::count())->toBe(2);
+});
+
+test('a run that fails after queuing a request still notifies admins', function (): void {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+    DecisionAgent::fake(function (): never {
+        resolve(DecisionRunContext::class)->recordDispatched(ActionRequest::factory()->create(['origin' => 'agent']));
+
+        throw new RuntimeException('provider down');
+    });
+
+    runJob(WebhookEvent::factory()->create()->id);
+
+    Notification::assertSentToTimes($admin, DecisionAgentActed::class, 1);
 });

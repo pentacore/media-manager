@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Override;
 
 /**
@@ -161,6 +162,15 @@ class ActionRequest extends Model
     public static function statusVersionExpression(): Expression
     {
         return DB::raw(sprintf("nextval('%s')", self::STATUS_VERSION_SEQUENCE));
+    }
+
+    /**
+     * The title for alerts. Rows from before descriptions existed have none,
+     * so they fall back to the action type.
+     */
+    public function displayTitle(): string
+    {
+        return $this->title ?? Str::headline($this->type);
     }
 
     public function isPending(): bool

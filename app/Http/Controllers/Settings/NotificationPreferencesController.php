@@ -10,6 +10,7 @@ use App\Http\Requests\Settings\TestNotificationChannelRequest;
 use App\Http\Requests\Settings\UpdateNotificationPreferencesRequest;
 use App\Models\NotificationPreference;
 use App\Models\PushSubscription;
+use App\Notifications\ActionRequestNeedsAttention;
 use App\Notifications\AiBudgetSoftLimitReached;
 use App\Notifications\DecisionAgentActed;
 use App\Notifications\HostIncidentEscalated;
@@ -19,6 +20,7 @@ use App\Notifications\MediaReplacementStatusChanged;
 use App\Notifications\ScheduledBenchmarkAlert;
 use App\Notifications\ServiceUpdateAvailable;
 use App\Notifications\ServiceWarning;
+use App\Notifications\StaleActionRequestsReminder;
 use App\Notifications\SubtitleCaseNeedsReview;
 use App\Services\Notifications\PreferenceResolver;
 use App\Services\Notifications\PushFailureMessage;
@@ -57,6 +59,14 @@ class NotificationPreferencesController extends Controller
             'label' => 'Subtitle replacement status',
             'description' => 'When a subtitle replacement is verified, fails, or needs manual attention.',
         ],
+        ActionRequestNeedsAttention::class => [
+            'label' => 'Action needs attention',
+            'description' => 'When an action needs approval (warning) or fails (error). Decision agent suggestions and automatic subtitle checks have their own rows.',
+        ],
+        StaleActionRequestsReminder::class => [
+            'label' => 'Old actions reminder',
+            'description' => 'A daily summary (warning) of actions that have waited in the Action Queue for more than 24 hours.',
+        ],
         DecisionAgentActed::class => [
             'label' => 'Decision agent activity',
             'description' => 'When the decision agent takes or proposes an action on your library.',
@@ -87,6 +97,8 @@ class NotificationPreferencesController extends Controller
      * Rows only admins are notified about, so they are neither listed for nor saved from anyone else.
      */
     private const array ADMIN_ONLY = [
+        ActionRequestNeedsAttention::class,
+        StaleActionRequestsReminder::class,
         HostIncidentOpened::class,
         HostIncidentEscalated::class,
         HostIncidentResolved::class,

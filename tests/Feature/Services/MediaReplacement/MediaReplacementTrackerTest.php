@@ -110,7 +110,7 @@ test('a unique grab attaches the download id to the requested attempt', function
 
     expect($mediaReplacementAttempt->fresh()->download_id)->toBe('DL-1')
         ->and($mediaReplacementAttempt->fresh()->status)->toBe(MediaReplacementStatus::Requested);
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('multiple matching attempts on grab are flagged for attention rather than guessed', function (): void {
@@ -327,7 +327,7 @@ test('a download with an unknown download id is a no-op', function (): void {
     ]);
 
     expect($mediaReplacementAttempt->fresh()->status)->toBe(MediaReplacementStatus::Requested);
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('a late download still verifies an attempt the reconcile sweep timed out', function (): void {
