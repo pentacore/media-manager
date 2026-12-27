@@ -12,6 +12,7 @@ use App\Models\ActionRequest;
 use App\Models\ActivityLog;
 use App\Models\SubtitleCaseAttempt;
 use App\Services\Actions\ActionRequestActivityLogger;
+use App\Services\Actions\ActionRequestAlerter;
 use App\Services\Actions\StaleApprovedRequestRedispatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\UniqueLock;
@@ -66,7 +67,7 @@ function reconcileStuckRedispatcherWithPush(Closure $beforePush): StaleApprovedR
         },
     );
 
-    return new StaleApprovedRequestRedispatcher(resolve(ActionRequestActivityLogger::class), $mock);
+    return new StaleApprovedRequestRedispatcher(resolve(ActionRequestActivityLogger::class), $mock, resolve(ActionRequestAlerter::class));
 }
 
 test('an action request stuck in executing past the threshold is failed as needs_reconciliation', function (): void {

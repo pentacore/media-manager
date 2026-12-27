@@ -44,6 +44,7 @@ final readonly class StaleApprovedRequestRedispatcher
     public function __construct(
         private ActionRequestActivityLogger $actionRequestActivityLogger,
         private Dispatcher $busDispatcher,
+        private ActionRequestAlerter $actionRequestAlerter,
     ) {}
 
     public function redispatch(CarbonImmutable $cutoff): StaleApprovedReconciliation
@@ -238,6 +239,7 @@ final readonly class StaleApprovedRequestRedispatcher
         $actionRequest->refresh();
         // The conditional update bypasses ActionRequestObserver.
         $this->actionRequestActivityLogger->statusChanged($actionRequest);
+        $this->actionRequestAlerter->failed($actionRequest);
         event(new ActionRequestStatusChanged($actionRequest));
 
         return true;

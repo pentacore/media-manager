@@ -12,6 +12,7 @@ use App\Enums\StuckImportChoice;
 use App\Models\ActionRequest;
 use App\Models\ClassificationOutcome;
 use App\Services\Actions\ActionRequestActivityLogger;
+use App\Services\Actions\ActionRequestAlerter;
 use Exception;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
@@ -36,6 +37,7 @@ class ActionRequestObserver implements ShouldHandleEventsAfterCommit
     public function __construct(
         private readonly ActionRequestActivityLogger $actionRequestActivityLogger,
         private readonly ClassificationOutcomeRecorder $classificationOutcomeRecorder,
+        private readonly ActionRequestAlerter $actionRequestAlerter,
     ) {}
 
     public function created(ActionRequest $actionRequest): void
@@ -45,6 +47,8 @@ class ActionRequestObserver implements ShouldHandleEventsAfterCommit
         } catch (Exception $exception) {
             report($exception);
         }
+
+        $this->actionRequestAlerter->created($actionRequest);
     }
 
     public function updated(ActionRequest $actionRequest): void
@@ -57,6 +61,10 @@ class ActionRequestObserver implements ShouldHandleEventsAfterCommit
             $this->actionRequestActivityLogger->statusChanged($actionRequest);
         } catch (Exception $exception) {
             report($exception);
+        }
+
+        if ($actionRequest->status === ActionRequestStatus::Failed) {
+            $this->actionRequestAlerter->failed($actionRequest);
         }
 
         $this->resolveStuckImportOutcome($actionRequest);
