@@ -24,6 +24,7 @@ use App\Console\Commands\RecordOpsHeartbeat;
 use App\Console\Commands\RefreshInterventionCount;
 use App\Console\Commands\RefreshSabnzbdDownloadCounts;
 use App\Console\Commands\RefreshWantedCount;
+use App\Console\Commands\RemindStaleActionRequests;
 use App\Console\Commands\RollupServerMetrics;
 use App\Console\Commands\RunDueBenchmarkSchedules;
 use App\Console\Commands\SettleStalledBenchmarkRuns;
@@ -120,6 +121,10 @@ Schedule::command(ReconcileMediaReplacementAttempts::class)
 
 Schedule::command(ReconcileStuckActionRequests::class)
     ->everyFifteenMinutes()
+    ->withoutOverlapping(10);
+
+Schedule::command(RemindStaleActionRequests::class)
+    ->dailyAt('09:00')
     ->withoutOverlapping(10);
 
 Schedule::command(SweepSubtitleAuditBatches::class)

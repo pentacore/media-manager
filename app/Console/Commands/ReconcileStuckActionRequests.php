@@ -8,6 +8,7 @@ use App\Enums\ActionRequestStatus;
 use App\Events\ActionRequestStatusChanged;
 use App\Models\ActionRequest;
 use App\Services\Actions\ActionRequestActivityLogger;
+use App\Services\Actions\ActionRequestAlerter;
 use App\Services\Actions\StaleApprovedRequestRedispatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
@@ -18,7 +19,7 @@ use Illuminate\Console\Command;
 #[Signature('actions:reconcile-stuck {--hours=2 : Fail executing action requests last updated more than this many hours ago} {--approved-minutes=30 : Re-dispatch approved action requests last updated more than this many minutes ago (capped below 24 hours)}')]
 class ReconcileStuckActionRequests extends Command
 {
-    public function handle(ActionRequestActivityLogger $actionRequestActivityLogger, StaleApprovedRequestRedispatcher $staleApprovedRequestRedispatcher): int
+    public function handle(ActionRequestActivityLogger $actionRequestActivityLogger, ActionRequestAlerter $actionRequestAlerter, StaleApprovedRequestRedispatcher $staleApprovedRequestRedispatcher): int
     {
         $hours = max(1, (int) $this->option('hours'));
         $cutoff = CarbonImmutable::now()->subHours($hours);
@@ -59,6 +60,7 @@ class ReconcileStuckActionRequests extends Command
             $actionRequest->refresh();
             // The conditional update bypasses ActionRequestObserver.
             $actionRequestActivityLogger->statusChanged($actionRequest);
+            $actionRequestAlerter->failed($actionRequest);
             event(new ActionRequestStatusChanged($actionRequest));
         }
 

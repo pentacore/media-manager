@@ -225,6 +225,9 @@ class RunDecisionAgent implements ShouldBeUnique, ShouldQueue
                 'message' => $throwable->getMessage(),
             ]);
             $this->record($webhookEventId, AgentDecisionStatus::Failed, sprintf('Agent run failed: %s', UpstreamErrorText::sanitize($throwable->getMessage(), 2000, UpstreamErrorText::AGENT_EMPTY_FALLBACK)), $decisionRunContext);
+            // Requests queued before the failure still exist and may need
+            // approval; no other alert covers the agent's suggestions.
+            $this->notify($decisionRunContext, 'The agent run failed after queuing this. Review it in the Action Queue.', $decisionAgentSettings);
 
             return;
         } finally {

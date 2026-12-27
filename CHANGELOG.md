@@ -1,3 +1,9 @@
+# [1.67.0](https://github.com/pentacore/media-manager/compare/v1.66.11...v1.67.0) (2026-12-27)
+
+### Features
+
+* **notifications:** alert admins about new, failed and old actions ([921d132](https://github.com/pentacore/media-manager/commit/921d13252047122431c7154e8275e672b8b0080b))
+
 ## [1.66.11](https://github.com/pentacore/media-manager/compare/v1.66.10...v1.66.11) (2026-12-26)
 
 ## [1.66.10](https://github.com/pentacore/media-manager/compare/v1.66.9...v1.66.10) (2026-12-26)
