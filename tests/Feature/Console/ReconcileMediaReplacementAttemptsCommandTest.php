@@ -32,7 +32,7 @@ test('a fresh downloading attempt is left untouched', function (): void {
     $this->artisan('media-replacement:reconcile')->assertSuccessful();
 
     expect($attempt->fresh()->status)->toBe(MediaReplacementStatus::Downloading);
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('a stale downloading attempt is flagged needs_attention and notifies admins', function (): void {
@@ -81,7 +81,7 @@ test('terminal attempts are never touched', function (): void {
 
     expect($verified->fresh()->status)->toBe(MediaReplacementStatus::Verified)
         ->and($failed->fresh()->status)->toBe(MediaReplacementStatus::Failed);
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('the sweep restores monitoring the executor suspended', function (): void {
@@ -288,7 +288,7 @@ test('both reconciliation passes skip attempts owned by a live executor', functi
         ->and($mediaReplacementAttempt->fresh()->monitoring_suspended)->toBeTrue();
 
     Http::assertNothingSent();
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('a settled attempt keeps its terminal result but has its monitoring restored', function (): void {
@@ -313,7 +313,7 @@ test('a settled attempt keeps its terminal result but has its monitoring restore
     expect($fresh->status)->toBe(MediaReplacementStatus::NeedsAttention)
         ->and($fresh->failure_reason)->toBe('manual_interaction_required')
         ->and($fresh->completed_at->equalTo($completedAt))->toBeTrue();
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('an interrupted cleanup that left deletion_failed also gets its monitoring repaired', function (): void {
@@ -371,7 +371,7 @@ test('a failed restore leaves the settled attempt suspended for the next run', f
     expect($mediaReplacementAttempt->fresh()->monitoring_suspended)->toBeTrue()
         ->and($mediaReplacementAttempt->fresh()->status)->toBe(MediaReplacementStatus::NeedsAttention);
     // Hourly schedule: a permanently-unreachable arr must not notify every run.
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(MediaReplacementStatusChanged::class, 0);
 });
 
 test('a failed restore on one settled attempt does not abort the others', function (): void {

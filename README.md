@@ -292,7 +292,7 @@ Checks are hierarchical via `UserRole::isAtLeast()` — a route gated by `role:m
 
 ### Notifications
 
-Every notification resolves its delivery per user across four channels: **database** (in-app inbox), **broadcast** (live toast), **mail**, and **ntfy** (push). Defaults are database + broadcast on, mail + ntfy off; users tune a channel × severity matrix per notification type under **Settings → Notifications** (service warnings, AI budget warnings, service updates, media-replacement outcomes), with a test-send button. The inbox lives at `/notifications`.
+Every notification resolves its delivery per user across four channels: **database** (in-app inbox), **broadcast** (live toast), **mail**, and **ntfy** (push). Defaults are database + broadcast on, mail + ntfy off; users tune a channel × severity matrix per notification type under **Settings → Notifications** (service warnings, AI budget warnings, service updates, media-replacement outcomes, actions that need approval or failed, a daily reminder about old ones), with a test-send button. The inbox lives at `/notifications`.
 
 For ntfy, set the server and optional access token:
 
@@ -455,7 +455,7 @@ The scheduler runs as its own container in both the dev and production stacks (`
 | every minute | `services:warm-caches` — presence-aware external-API cache warmer |
 | every 5 min | `services:check-health`, `dashboard:broadcast-stats`, `bazarr:reconcile`, `sabnzbd:poll-history`, `sabnzbd:refresh-download-counts`, `library:refresh-intervention-count`, `statistics:collect-gauges` |
 | hourly | `media-replacement:reconcile`, `actions:reconcile-stuck`, `statistics:aggregate` (at :05), prune expired subtitle uploads |
-| daily | `services:check-versions`, `app:check-version`, `ai:prune-proposed-workflows`, `statistics:prune` (04:30), retention pruning (03:00) for webhook events / activity logs / Emby activity / AI usage + tool invocations / agent decisions / price-refresh runs / replacement attempts / resolved+superseded subtitle cases / terminal action requests, failed-job (03:10) and job-batch (03:20) pruning, notification pruning, search-index reconciliation (03:30), daily library gauge snapshot (04:00), `ai:prune-conversations` (03:15; conversation retention is opt-in, the orphaned-attachment sweep always runs) |
+| daily | `actions:remind-stale` (09:00), `services:check-versions`, `app:check-version`, `ai:prune-proposed-workflows`, `statistics:prune` (04:30), retention pruning (03:00) for webhook events / activity logs / Emby activity / AI usage + tool invocations / agent decisions / price-refresh runs / replacement attempts / resolved+superseded subtitle cases / terminal action requests, failed-job (03:10) and job-batch (03:20) pruning, notification pruning, search-index reconciliation (03:30), daily library gauge snapshot (04:00), `ai:prune-conversations` (03:15; conversation retention is opt-in, the orphaned-attachment sweep always runs) |
 | weekly | `ai:refresh-prices` (Models.dev sync), anime id-mapping sync |
 | monthly | `ai:refresh-prices --verify` (first-party price re-verification) |
 
