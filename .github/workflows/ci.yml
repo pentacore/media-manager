@@ -438,7 +438,7 @@ jobs:
       # on a public repository. An upload failure never fails the run.
       - name: Upload backend coverage
         if: steps.backend.outputs.files != ''
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
           files: ${{ steps.backend.outputs.files }}
@@ -449,7 +449,7 @@ jobs:
 
       - name: Upload frontend lib coverage
         if: ${{ hashFiles('build/coverage/coverage-frontend-lib/lcov.info') != '' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
           files: build/coverage/coverage-frontend-lib/lcov.info
